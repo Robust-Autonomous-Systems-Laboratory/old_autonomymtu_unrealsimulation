@@ -1,13 +1,13 @@
 # Files for git to ignore
 
-KRC_ARC/LidarMaps/
-KRC_ARC/Binaries/
-KRC_ARC/DerivedDataCache/
-KRC_ARC/Intermediate/
-KRC_ARC/Saved/
-KRC_ARC/Build/
-KRC_ARC/.vs/
-KRC_ARC/Plugins/*/Binaries/*
+Husky_KRC/LidarMaps/
+Husky_KRC/Binaries/
+Husky_KRC/DerivedDataCache/
+Husky_KRC/Intermediate/
+Husky_KRC/Saved/
+Husky_KRC/Build/
+Husky_KRC/.vs/
+Husky_KRC/Plugins/*/Binaries/*
 
 # Visual Studio 2015 user specific files
 
