@@ -8,7 +8,9 @@ public class Husky_KRC : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 	
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "ROSIntegration" });
+		
+		PublicIncludePaths.AddRange(new string[] { "ROSIntegration/Public", "ROSIntegration/Classes" });
 
 		PrivateDependencyModuleNames.AddRange(new string[] {  });
 
