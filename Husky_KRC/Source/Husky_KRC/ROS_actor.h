@@ -13,9 +13,13 @@ class HUSKY_KRC_API AROS_actor : public AActor
 {
 	GENERATED_BODY()
 	
-	/** Activate Fancy New Project-Specific System Created in C++! */
-UFUNCTION(BlueprintCallable, Category="SunShine")
-virtual void Test(FString message);
+	// Activate our String publisher
+	UFUNCTION(BlueprintCallable, Category="String Publisher")
+	virtual void stringMsg(FString message, FString TopicName, FString frame_id);
+	
+	// Activate our pointCloud2 publisher
+	UFUNCTION(BlueprintCallable, Category="pointCloud2 Publisher")
+	virtual void pointCloud2Msg(FVector data[], FString TopicName, FString frame_id, int cloudSize, int cloudCount);
 	
 	
 public:	
