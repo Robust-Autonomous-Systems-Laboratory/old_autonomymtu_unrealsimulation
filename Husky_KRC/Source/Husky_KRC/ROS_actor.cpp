@@ -48,7 +48,7 @@ void AROS_actor::stringMsg(FString message, FString TopicName, FString frame_id)
 }
 
 // pointCloud2 message function
-void AROS_actor::pointCloud2Msg(const FString &data, FString TopicName, FString frame_id, int cloudSize, int cloudCount)
+void AROS_actor::pointCloud2Msg(int &count,const FString &data, FString TopicName, FString frame_id, int cloudSize, int cloudCount)
 {
 	// Initialize a topic
 	UTopic *ExampleTopic = NewObject<UTopic>(UTopic::StaticClass());
@@ -66,45 +66,46 @@ void AROS_actor::pointCloud2Msg(const FString &data, FString TopicName, FString 
 	//-------------------Message header creation and population-----------//
 	
     // Create a ROS time instance
-	//FROSTime(unsigned long Sec, unsigned long Nsec)
+	// FROSTime(unsigned long Sec, unsigned long Nsec)
 	TSharedPtr<FROSTime> timeNow(new FROSTime());
 	
 	// Create a header instance
 	TSharedPtr<ROSMessages::std_msgs::Header> localHeader(new ROSMessages::std_msgs::Header((uint32)cloudCount, *timeNow, frame_id));
 	
 	
-	// Set the height and width of the message
+	// // Set the height and width of the message
 	PointCloud2Message->height = 1;
 	PointCloud2Message->width = (uint32)cloudSize;
 	
     // Create our data fields array
 	namespace ptCld2 = ROSMessages::sensor_msgs;
-	TArray<ptCld2::PointCloud2::PointField> pointDataField;
+	ptCld2::PointCloud2::PointField pointDataField[5] = {{"x",0,ptCld2::PointCloud2::PointField::EType::FLOAT32,1},
+														{"y",4,ptCld2::PointCloud2::PointField::EType::FLOAT32,1},
+														{"z",8,ptCld2::PointCloud2::PointField::EType::FLOAT32,1},
+														{"intensity",16,ptCld2::PointCloud2::PointField::EType::FLOAT32,1},
+														{"ring",20,ptCld2::PointCloud2::PointField::EType::UINT16,1}};
 	
 	// Data fields
-	pointDataField[0] = {"x",0,ptCld2::PointCloud2::PointField::EType::FLOAT32,1};
-	pointDataField[1] = {"y",4,ptCld2::PointCloud2::PointField::EType::FLOAT32,1};
-	pointDataField[2] = {"z",8,ptCld2::PointCloud2::PointField::EType::FLOAT32,1};
-	pointDataField[3] = {"intensity",16,ptCld2::PointCloud2::PointField::EType::FLOAT32,1};
-	pointDataField[4] = {"ring",20,ptCld2::PointCloud2::PointField::EType::UINT16,1};
-	PointCloud2Message->fields = pointDataField;
+	PointCloud2Message->fields = TArray<ptCld2::PointCloud2::PointField>(pointDataField, 5);
 	
 	// Is the data bigendian
 	PointCloud2Message->is_bigendian = false;
 	PointCloud2Message->point_step = 32;
-	PointCloud2Message->point_step = cloudSize*PointCloud2Message->point_step;
+	PointCloud2Message->row_step = cloudSize*(PointCloud2Message->point_step);
 	
 	
 	// True if there are no invalid points
 	PointCloud2Message->is_dense = true;
 	
 	// Header(uint32 seq, FROSTime time, FString frame_id)
-	//PointCloud2Message->header = *localHeader;
+	PointCloud2Message->header = *localHeader;
 	
 	// Now apply data
-	//char* dataPTR = TCHAR_TO_ANSI(*data);
-	//PointCloud2Message->data_ptr = (uint8*)dataPTR;
+	char* dataPTR = TCHAR_TO_ANSI(*data);
+	PointCloud2Message->data_ptr = (uint8*)dataPTR;
 	
-	//ExampleTopic->Publish(PointCloud2Message);
+
+	ExampleTopic->Publish(PointCloud2Message);
+	count = (int)PointCloud2Message->row_step;
 		
 }
