@@ -48,7 +48,7 @@ void AROS_actor::stringMsg(FString message, FString TopicName, FString frame_id)
 }
 
 // pointCloud2 message function
-void AROS_actor::pointCloud2Msg(FVector data[], FString TopicName, FString frame_id, int cloudSize, int cloudCount)
+void AROS_actor::pointCloud2Msg(const FString &data, FString TopicName, FString frame_id, int cloudSize, int cloudCount)
 {
 	// Initialize a topic
 	UTopic *ExampleTopic = NewObject<UTopic>(UTopic::StaticClass());
@@ -99,10 +99,11 @@ void AROS_actor::pointCloud2Msg(FVector data[], FString TopicName, FString frame
 	PointCloud2Message->is_dense = true;
 	
 	// Header(uint32 seq, FROSTime time, FString frame_id)
-	PointCloud2Message->header = *localHeader;
+	//PointCloud2Message->header = *localHeader;
 	
 	// Now apply data
-	PointCloud2Message->data_ptr = (uint8*)&data;
+	//char* dataPTR = TCHAR_TO_ANSI(*data);
+	//PointCloud2Message->data_ptr = (uint8*)dataPTR;
 	
 	//ExampleTopic->Publish(PointCloud2Message);
 		
