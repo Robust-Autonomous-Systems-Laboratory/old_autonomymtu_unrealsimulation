@@ -19,7 +19,7 @@ class HUSKY_KRC_API AROS_actor : public AActor
 	
 	// Activate our pointCloud2 publisher
 	UFUNCTION(BlueprintCallable, Category="pointCloud2 Publisher")
-	virtual void pointCloud2Msg(int &count,const FString &data, FString TopicName, FString frame_id, int cloudSize, int cloudCount);
+	virtual void pointCloud2Msg(float &float1,float &char1, float &char2, float &char3, float &char4, const float &data, FString TopicName, FString frame_id, int cloudSize, int cloudCount);
 	
 	
 public:	
