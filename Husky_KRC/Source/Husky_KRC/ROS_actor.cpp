@@ -52,7 +52,7 @@ void AROS_actor::stringMsg(FString message, FString TopicName, FString frame_id)
 }
 
 // pointCloud2 message function
-void AROS_actor::pointCloud2Msg(float &float1,float &char1, float &char2, float &char3, float &char4, const float &data, FString TopicName, FString frame_id, int cloudSize, int cloudCount)
+void AROS_actor::pointCloud2Msg(const float &data, FString TopicName, FString frame_id, int cloudSize, int cloudSeq)
 {
 	// Initialize a topic
 	UTopic *ExampleTopic = NewObject<UTopic>(UTopic::StaticClass());
@@ -73,7 +73,7 @@ void AROS_actor::pointCloud2Msg(float &float1,float &char1, float &char2, float 
 	TSharedPtr<FROSTime> timeNow(new FROSTime());
 	
 	// Create a header instance
-	TSharedPtr<ROSMessages::std_msgs::Header> localHeader(new ROSMessages::std_msgs::Header((uint32)cloudCount, *timeNow, frame_id));
+	TSharedPtr<ROSMessages::std_msgs::Header> localHeader(new ROSMessages::std_msgs::Header((uint32)cloudSeq, *timeNow, frame_id));
 	
 	
     // Create our data fields array
@@ -87,7 +87,7 @@ void AROS_actor::pointCloud2Msg(float &float1,float &char1, float &char2, float 
 	// Data fields
 	PointCloud2Message->fields = TArray<ptCld2::PointCloud2::PointField>(pointDataField, 3);
 	
-	// Because the size of the array passed in is x followed by y followed by z. (i.e. 3 times to big)
+	// Because the size of the array passed in is x followed by y followed by z. (i.e. data just concatenated)
 	cloudSize = cloudSize/3;
 	
 	cloudSize = std::max((size_t)1,(size_t)cloudSize);
@@ -95,12 +95,11 @@ void AROS_actor::pointCloud2Msg(float &float1,float &char1, float &char2, float 
 	// Is the data bigendian
 	PointCloud2Message->is_bigendian = false;
 	PointCloud2Message->point_step = 12;
-	PointCloud2Message->row_step = (uint32)cloudSize*(PointCloud2Message->point_step);//(PointCloud2Message->width)*(PointCloud2Message->point_step);
+	PointCloud2Message->row_step = (uint32)cloudSize*(PointCloud2Message->point_step);
 	
 	// Set the height and width of the message
 	PointCloud2Message->height = 1;
-	PointCloud2Message->width = (uint32)cloudSize;//(PointCloud2Message->row_step)/(PointCloud2Message->point_step);
-	
+	PointCloud2Message->width = (uint32)cloudSize;
 	
 	// True if there are no invalid points
 	PointCloud2Message->is_dense = false;
@@ -109,24 +108,9 @@ void AROS_actor::pointCloud2Msg(float &float1,float &char1, float &char2, float 
 	PointCloud2Message->header = *localHeader;
 	
 	// Now apply data
-	//char* dataPTR = TCHAR_TO_ANSI(*data);
-	//unsigned char *pFloat = reinterpret_cast<unsigned char *>(&yourFloatVar)
-	
-	float data2[12] = {1,2,3,-1,2,3,1,-2,3,-1,-2,3};
-	
-	float *floatData = const_cast<float*>(&data); //<-----Valid at this point..............
-	
+	float *floatData = const_cast<float*>(&data);
 	PointCloud2Message->data_ptr = reinterpret_cast<const uint8*>(floatData);
-	//PointCloud2Message->data_ptr = reinterpret_cast<const uint8*>(data2);
-	
-	uint8 *test3 = const_cast<uint8*>(PointCloud2Message->data_ptr);
-	float *test4 = reinterpret_cast<float*>(test3);
 
 	ExampleTopic->Publish(PointCloud2Message);
-	float1 = (float)data2[0];
-	char1 = (float)floatData[0];
-	char2 = (float)floatData[1];
-	char3 = (float)floatData[2];
-	char4 = (float)PointCloud2Message->data_ptr[3];
 		
 }
