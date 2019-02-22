@@ -24,7 +24,30 @@ public:
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, DisplayName="Horizontal FOV")
+	float horizontalFOV;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, DisplayName="Vertical FOV")
+	float verticalFOV;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, DisplayName="Distance (meters)")
+	float distance;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, DisplayName="Number of Channels")
+	int32 numChannels;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, DisplayName="Vertical Angle Offset")
+	float vertAngleOffset;
+private:
+	// Calculates the height of the given
+	float calculateHeight(float angle);
+
+	// Components
 	USceneComponent* lidarComponent;
 	UArrowComponent* startTrace;
 	UArrowComponent* endTrace;
+
+	// Local variables
+	FRotator startingRotation;
+	TArray<float> heightOffsets;
 };
