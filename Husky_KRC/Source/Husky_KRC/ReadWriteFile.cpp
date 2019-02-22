@@ -1,6 +1,8 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "ReadWriteFile.h"
+#include "FileHelper.h"
+#include "Paths.h"
 
 bool UReadWriteFile::LoadText(FString FileName, FString& SaveText)
 {
