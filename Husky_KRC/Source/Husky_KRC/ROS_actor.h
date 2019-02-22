@@ -21,6 +21,9 @@ class HUSKY_KRC_API AROS_actor : public AActor
 	UFUNCTION(BlueprintCallable, Category="pointCloud2 Publisher")
 	virtual void pointCloud2Msg(const float &data, FString TopicName, FString frame_id, int cloudSize, int cloudSeq);
 	
+	// Activate our Twist Subscriber Function
+	UFUNCTION(BlueprintCallable, Category="Twist Subscriber")
+	virtual void twistMsgSub(FString TopicName, FVector &angular, FVector &linear);
 	
 public:	
 	// Sets default values for this actor's properties

@@ -1,14 +1,18 @@
 // Fill out your copyright notice in the Description page of Project Settings.
-// Standard Includes
-#include <algorithm>
 
 // ROS Includes
 #include "ROS_actor.h"
+
+// Standard Includes
+#include <algorithm>
+
 #include "ROSTime.h"
 #include "ROSIntegration/Classes/RI/Topic.h"
 #include "ROSIntegration/Classes/ROSIntegrationGameInstance.h"
 #include "ROSIntegration/Public/std_msgs/String.h"
 #include "ROSIntegration/Public/sensor_msgs/PointCloud2.h"
+#include "ROSIntegration/Public/geometry_msgs/Twist.h"
+#include "geometry_msgs/Vector3.h"
 
 
 
@@ -33,6 +37,39 @@ void AROS_actor::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 
 }
+
+
+
+
+
+
+// Activate our String Subscriber Function
+void AROS_actor::twistMsgSub(FString TopicName, FVector &angular, FVector &linear){
+	
+	// Initialize a topic
+	UTopic *ExampleTopic = NewObject<UTopic>(UTopic::StaticClass());
+	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
+	ExampleTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("geometry_msgs/Twist"));
+
+	
+	// Create a std::function callback object
+	std::function<void(TSharedPtr<FROSBaseMsg>)> SubscribeCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
+	{
+		auto Concrete = StaticCastSharedPtr<ROSMessages::geometry_msgs::Twist>(msg);
+		if (Concrete.IsValid())
+		{
+			//Unload the data
+			linear = FVector((*Concrete).linear.x,(*Concrete).linear.y,(*Concrete).linear.z);
+			angular = FVector((*Concrete).angular.x,(*Concrete).angular.y,(*Concrete).angular.z);
+		}
+		return;
+	};
+	
+	// Subscribe to the topic
+    ExampleTopic->Subscribe(SubscribeCallback);
+}
+
+
 
 // String message function
 void AROS_actor::stringMsg(FString message, FString TopicName, FString frame_id)
