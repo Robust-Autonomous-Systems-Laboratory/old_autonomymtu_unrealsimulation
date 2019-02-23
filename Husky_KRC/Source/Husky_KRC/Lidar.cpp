@@ -1,12 +1,15 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "Lidar.h"
-#include "Components/StaticMeshComponent.h"
 #include "ConstructorHelpers.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
 #include "Kismet/KismetMathLibrary.h"
+#include "Kismet/KismetSystemLibrary.h"
+
 
 // Sets default values
-ALidar::ALidar() : horizontalFOV(120.0), verticalFOV(30.0), distance(30.0), numChannels(16), vertAngleOffset(0.0)
+ALidar::ALidar() : horizontalFOV(120.0), verticalFOV(30.0), distance(30.0), numChannels(16), vertAngleOffset(0.0), hAnglePerSample(0.1)
 {
  	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
@@ -49,7 +52,7 @@ void ALidar::BeginPlay()
 
 	// Calculate the End Arrow offset
 	FVector endTraceLocation = endTrace->RelativeLocation;
-	endTraceLocation.X += (distance * 100); // 100 was UU to Meters. We're looking into changing the editor as a whole into Meters to avoid this step
+	endTraceLocation.X += (distance * 100); // 100 was UU to Meters. We're looking into changing the editor as a whole into Meters to avoid this step.
 	endTrace->AddLocalOffset(endTraceLocation, false, nullptr, ETeleportType::TeleportPhysics);
 
 	// --- CALCULATING CHANNEL HEIGHT OFFSETS ---
@@ -75,11 +78,36 @@ void ALidar::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
+	for (int i = 0; i <= 800; i++) {
+		// Start by rotating the Lidar
+		lidarComponent->AddLocalRotation(FRotator(0.0, 0.0, hAnglePerSample));
+
+		// If we've done a full sweep, reset to starting position
+		if (lidarComponent->RelativeRotation.Yaw >= horizontalFOV / 2.0) {
+			lidarComponent->SetRelativeRotation(startingRotation);
+			// Printing Point Cloud would go here
+			// Potentially instead exporting the data...somehow?
+		}
+
+		// Setup for our Ray Casts
+		FHitResult result; // The result of our Line Trace will be stored here
+		TArray<AActor*> toIgnore; // Need an empty list of ignored actors to give the Line Trace algorithm
+		// Make the Ray Casts
+		for (float offset : heightOffsets) {
+			// GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
+			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
+			if (result.Location.Equals(FVector::ZeroVector)) { // Equals method has tolerance for equals
+				locations.Add(result.Location);
+				// Particles and Printing used to be here, in case we want that again.
+			}
+		}
+	}
 }
 
 // Probably static?
 float ALidar::calculateHeight(float angle) {
 	// TODO: Maybe use FMath? Don't know the performance difference, just going with what the original blueprint node used
+	// NOTE: FMath uses Radians, not Degrees. I'm sure a function exists to do the conversion
 	return UKismetMathLibrary::DegTan(angle) * distance * 100; // 100 was UU to Meters, see above for note.
 	// Multiplying by scale used to be part of the above equation, but it was removed for now while we figure out the cm -> m in Unreal debacle.
 }

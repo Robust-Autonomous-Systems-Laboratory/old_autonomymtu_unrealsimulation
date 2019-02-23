@@ -38,6 +38,9 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, DisplayName="Vertical Angle Offset")
 	float vertAngleOffset;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, DisplayName="Horizontal Angle per Sample")
+	float hAnglePerSample;
 private:
 	// Calculates the height of the given
 	float calculateHeight(float angle);
@@ -50,4 +53,5 @@ private:
 	// Local variables
 	FRotator startingRotation;
 	TArray<float> heightOffsets;
+	TArray<FVector> locations;
 };
