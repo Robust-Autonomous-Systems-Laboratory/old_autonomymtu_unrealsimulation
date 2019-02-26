@@ -7,7 +7,6 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "ROS_actor.generated.h"
 
-
 UCLASS()
 class HUSKY_KRC_API AROS_actor : public AActor
 {
@@ -28,15 +27,19 @@ class HUSKY_KRC_API AROS_actor : public AActor
 public:	
 	// Sets default values for this actor's properties
 	AROS_actor();
+	
+	// Called every frame
+	virtual void Tick(float DeltaTime) override;
 
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
+	
+	UFUNCTION(BlueprintImplementableEvent, Category = Twister)
+	void OnTwistMessage(const FVector& linear, const FVector& angular);
 
-public:	
-	// Called every frame
-	virtual void Tick(float DeltaTime) override;
+private:	
 
 	
-	
+
 };

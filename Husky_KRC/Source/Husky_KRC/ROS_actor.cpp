@@ -15,7 +15,6 @@
 #include "geometry_msgs/Vector3.h"
 
 
-
 // Sets default values
 AROS_actor::AROS_actor()
 {
@@ -37,20 +36,15 @@ void AROS_actor::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 
 }
-
-
-
-
-
+	
 
 // Activate our String Subscriber Function
 void AROS_actor::twistMsgSub(FString TopicName, FVector &angular, FVector &linear){
 	
 	// Initialize a topic
-	UTopic *ExampleTopic = NewObject<UTopic>(UTopic::StaticClass());
+	UTopic *TwistTopic = NewObject<UTopic>(UTopic::StaticClass());
 	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
-	ExampleTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("geometry_msgs/Twist"));
-
+	TwistTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("geometry_msgs/Twist"),1);
 	
 	// Create a std::function callback object
 	std::function<void(TSharedPtr<FROSBaseMsg>)> SubscribeCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
@@ -58,15 +52,20 @@ void AROS_actor::twistMsgSub(FString TopicName, FVector &angular, FVector &linea
 		auto Concrete = StaticCastSharedPtr<ROSMessages::geometry_msgs::Twist>(msg);
 		if (Concrete.IsValid())
 		{
+			//UE_LOG(LogROS, Warning, TEXT("This is a workin'"));
 			//Unload the data
-			linear = FVector((*Concrete).linear.x,(*Concrete).linear.y,(*Concrete).linear.z);
-			angular = FVector((*Concrete).angular.x,(*Concrete).angular.y,(*Concrete).angular.z);
+			FVector linear = FVector((*Concrete).linear.x,(*Concrete).linear.y,(*Concrete).linear.z);
+			FVector angular = FVector((*Concrete).angular.x,(*Concrete).angular.y,(*Concrete).angular.z);
+			
+			OnTwistMessage(linear, angular);
 		}
 		return;
 	};
 	
+	
+	
 	// Subscribe to the topic
-    ExampleTopic->Subscribe(SubscribeCallback);
+    TwistTopic->Subscribe(SubscribeCallback);
 }
 
 
@@ -88,7 +87,7 @@ void AROS_actor::stringMsg(FString message, FString TopicName, FString frame_id)
 		
 }
 
-// pointCloud2 message function
+// pointCloud2 message function <-- Still needs updated to attach only once
 void AROS_actor::pointCloud2Msg(const float &data, FString TopicName, FString frame_id, int cloudSize, int cloudSeq)
 {
 	// Initialize a topic
