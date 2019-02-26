@@ -13,6 +13,7 @@
 #include "ROSIntegration/Public/sensor_msgs/PointCloud2.h"
 #include "ROSIntegration/Public/geometry_msgs/Twist.h"
 #include "geometry_msgs/Vector3.h"
+#include "nav_msgs/Odometry.h"
 
 
 // Sets default values
@@ -47,7 +48,7 @@ void AROS_actor::twistMsgSub(FString TopicName, FVector &angular, FVector &linea
 	TwistTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("geometry_msgs/Twist"),1);
 	
 	// Create a std::function callback object
-	std::function<void(TSharedPtr<FROSBaseMsg>)> SubscribeCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
+	std::function<void(TSharedPtr<FROSBaseMsg>)> TwistCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
 	{
 		auto Concrete = StaticCastSharedPtr<ROSMessages::geometry_msgs::Twist>(msg);
 		if (Concrete.IsValid())
@@ -62,10 +63,8 @@ void AROS_actor::twistMsgSub(FString TopicName, FVector &angular, FVector &linea
 		return;
 	};
 	
-	
-	
 	// Subscribe to the topic
-    TwistTopic->Subscribe(SubscribeCallback);
+    TwistTopic->Subscribe(TwistCallback);
 }
 
 
@@ -87,17 +86,67 @@ void AROS_actor::stringMsg(FString message, FString TopicName, FString frame_id)
 		
 }
 
+// GPS odometry message function <-- Still needs updated to attach only once, maybe...
+void AROS_actor::gpsOdomMsg(const FVector &position, FString TopicName, FString frame_id, int msgSeq)
+{
+
+	UTopic *gpsTopic = NewObject<UTopic>(UTopic::StaticClass());
+	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
+	//void Init(UROSIntegrationCore *Ric, FString Topic, FString MessageType, int32 QueueSize = 10);
+	gpsTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("nav_msgs/Odometry"), 1);
+	
+	// (Optional) Advertise the topic
+	gpsTopic->Advertise();
+
+	// Create an instance of our gps Odom message
+	TSharedPtr<ROSMessages::nav_msgs::Odometry> gpsOdomMessage(new ROSMessages::nav_msgs::Odometry());
+	
+	//-------------------Message header creation and population-----------//
+	
+    // Create a ROS time instance
+	// FROSTime(unsigned long Sec, unsigned long Nsec)
+	TSharedPtr<FROSTime> timeNow(new FROSTime());
+	
+	// Create a header instance
+	TSharedPtr<ROSMessages::std_msgs::Header> localHeader(new ROSMessages::std_msgs::Header((uint32)msgSeq, *timeNow, frame_id));
+	
+	// Header(uint32 seq, FROSTime time, FString frame_id)
+	gpsOdomMessage->header = *localHeader;
+	
+	// No child frame
+	//gpsOdomMessage->child_frame_id = '';
+	
+	// Create a pose instance
+	TSharedPtr<ROSMessages::geometry_msgs::PoseWithCovariance> poseWCov(new ROSMessages::geometry_msgs::PoseWithCovariance());
+	TSharedPtr<ROSMessages::geometry_msgs::Pose> pose(new ROSMessages::geometry_msgs::Pose());
+	TSharedPtr<ROSMessages::geometry_msgs::Point> point(new ROSMessages::geometry_msgs::Point());
+	point->x = position.X;//x
+	point->y = position.Y;//y
+	point->z = position.Z;//z
+	pose->position = *point;
+	poseWCov->pose = *pose;
+	
+	// Set up the covariances	
+	double covariance[36] = {0};
+	poseWCov->covariance = TArray<double>(covariance, 36);
+	
+
+	gpsTopic->Publish(gpsOdomMessage);
+		
+}
+
+
 // pointCloud2 message function <-- Still needs updated to attach only once
 void AROS_actor::pointCloud2Msg(const float &data, FString TopicName, FString frame_id, int cloudSize, int cloudSeq)
 {
-	// Initialize a topic
-	UTopic *ExampleTopic = NewObject<UTopic>(UTopic::StaticClass());
+
+	UTopic *ptCld2Topic = NewObject<UTopic>(UTopic::StaticClass());
 	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
 	//void Init(UROSIntegrationCore *Ric, FString Topic, FString MessageType, int32 QueueSize = 10);
-	ExampleTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("sensor_msgs/PointCloud2"), 1);
-
+	ptCld2Topic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("sensor_msgs/PointCloud2"), 1);
+	
 	// (Optional) Advertise the topic
-	ExampleTopic->Advertise();
+	ptCld2Topic->Advertise();
 
 	// Create an instance of our point cloud message
 	TSharedPtr<ROSMessages::sensor_msgs::PointCloud2> PointCloud2Message(new ROSMessages::sensor_msgs::PointCloud2());
@@ -147,6 +196,6 @@ void AROS_actor::pointCloud2Msg(const float &data, FString TopicName, FString fr
 	float *floatData = const_cast<float*>(&data);
 	PointCloud2Message->data_ptr = reinterpret_cast<const uint8*>(floatData);
 
-	ExampleTopic->Publish(PointCloud2Message);
+	ptCld2Topic->Publish(PointCloud2Message);
 		
 }
