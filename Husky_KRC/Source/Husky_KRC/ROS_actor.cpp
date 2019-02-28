@@ -40,7 +40,7 @@ void AROS_actor::Tick(float DeltaTime)
 	
 
 // Activate our String Subscriber Function
-void AROS_actor::twistMsgSub(FString TopicName, FVector &angular, FVector &linear){
+void AROS_actor::twistMsgSub(FString TopicName){
 	
 	// Initialize a topic
 	UTopic *TwistTopic = NewObject<UTopic>(UTopic::StaticClass());
@@ -120,15 +120,22 @@ void AROS_actor::gpsOdomMsg(const FVector &position, FString TopicName, FString 
 	TSharedPtr<ROSMessages::geometry_msgs::PoseWithCovariance> poseWCov(new ROSMessages::geometry_msgs::PoseWithCovariance());
 	TSharedPtr<ROSMessages::geometry_msgs::Pose> pose(new ROSMessages::geometry_msgs::Pose());
 	TSharedPtr<ROSMessages::geometry_msgs::Point> point(new ROSMessages::geometry_msgs::Point());
+	TSharedPtr<ROSMessages::geometry_msgs::TwistWithCovariance> twistWCov(new ROSMessages::geometry_msgs::TwistWithCovariance());
 	point->x = position.X;//x
 	point->y = position.Y;//y
 	point->z = position.Z;//z
 	pose->position = *point;
 	poseWCov->pose = *pose;
 	
+	
 	// Set up the covariances	
 	double covariance[36] = {0};
 	poseWCov->covariance = TArray<double>(covariance, 36);
+	twistWCov->covariance = TArray<double>(covariance, 36);
+	
+	// Populate the Odom message
+	gpsOdomMessage->pose = *poseWCov;
+	gpsOdomMessage->twist = *twistWCov;
 	
 
 	gpsTopic->Publish(gpsOdomMessage);

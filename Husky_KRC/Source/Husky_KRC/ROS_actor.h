@@ -22,7 +22,7 @@ class HUSKY_KRC_API AROS_actor : public AActor
 	
 	// Activate our Twist Subscriber Function
 	UFUNCTION(BlueprintCallable, Category="Twist Subscriber")
-	virtual void twistMsgSub(FString TopicName, FVector &angular, FVector &linear);
+	virtual void twistMsgSub(FString TopicName);
 
 	// GPS position publisher. X Y Z position in FVector
 	UFUNCTION(BlueprintCallable, Category="GPS position Publisher")	
