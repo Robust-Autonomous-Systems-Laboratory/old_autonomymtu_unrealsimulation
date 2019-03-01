@@ -24,22 +24,25 @@ public:
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, DisplayName="Horizontal FOV")
+	UFUNCTION(BlueprintCallable, Category="LiDAR", DisplayName="Generate Full Point Cloud")
+	void doFullCast(TArray<float> &points);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="LiDAR", DisplayName="Horizontal FOV")
 	float horizontalFOV;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, DisplayName="Vertical FOV")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="LiDAR", DisplayName="Vertical FOV")
 	float verticalFOV;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, DisplayName="Distance (meters)")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="LiDAR", DisplayName="Distance (meters)")
 	float distance;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, DisplayName="Number of Channels")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="LiDAR", DisplayName="Number of Channels")
 	int32 numChannels;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, DisplayName="Vertical Angle Offset")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="LiDAR", DisplayName="Vertical Angle Offset")
 	float vertAngleOffset;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, DisplayName="Horizontal Angle per Sample")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="LiDAR", DisplayName="Horizontal Angle per Sample")
 	float hAnglePerSample;
 private:
 	// Calculates the height of the given
@@ -53,5 +56,4 @@ private:
 	// Local variables
 	FRotator startingRotation;
 	TArray<float> heightOffsets;
-	TArray<FVector> locations;
 };

@@ -12,7 +12,8 @@
 ALidar::ALidar() : horizontalFOV(120.0), verticalFOV(30.0), distance(30.0), numChannels(16), vertAngleOffset(0.0), hAnglePerSample(0.1)
 {
  	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bCanEverTick = false;
+	// NOTE: Changed the above to false as we are now manually calling the Ray Cast method. Might want to turn this back on later.
 
 	// Creates parent LiDAR component
 	lidarComponent = CreateDefaultSubobject<USceneComponent>(TEXT("LiDAR"));
@@ -47,12 +48,12 @@ void ALidar::BeginPlay()
 	startingRotation = lidarComponent->RelativeRotation;
 	startingRotation.Yaw -= (horizontalFOV / 2.0);
 
-	// TODO: This may no longer be needed, as it was only used for Printing/Spawning Particles
-	FVector startingLocation = lidarComponent->GetComponentLocation();
+	// NOTE: This may no longer be needed, as it was only used for Printing/Spawning Particles.
+	// FVector startingLocation = lidarComponent->GetComponentLocation();
 
 	// Calculate the End Arrow offset
 	FVector endTraceLocation = endTrace->RelativeLocation;
-	endTraceLocation.X += (distance * 100); // 100 was UU to Meters. We're looking into changing the editor as a whole into Meters to avoid this step.
+	endTraceLocation.X += (distance * 100); // NOTE: 100 was UU to Meters var from original Blueprint. We're looking into changing the editor as a whole into Meters to avoid this step.
 	endTrace->AddLocalOffset(endTraceLocation, false, nullptr, ETeleportType::TeleportPhysics);
 
 	// --- CALCULATING CHANNEL HEIGHT OFFSETS ---
@@ -78,36 +79,39 @@ void ALidar::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	for (int i = 0; i <= 800; i++) {
-		// Start by rotating the Lidar
-		lidarComponent->AddLocalRotation(FRotator(0.0, 0.0, hAnglePerSample));
+	// NOTE: Might want to call doFullCast here later. For now, it will be called manually
+}
 
-		// If we've done a full sweep, reset to starting position
-		if (lidarComponent->RelativeRotation.Yaw >= horizontalFOV / 2.0) {
-			lidarComponent->SetRelativeRotation(startingRotation);
-			// Printing Point Cloud would go here
-			// Potentially instead exporting the data...somehow?
-		}
+void ALidar::doFullCast(TArray<float> &points) {
+	// Setup for our Ray Casts
+	points.Empty(); // Start by making sure the points array is empty to start. (It should be, but can't hurt)
+	FHitResult result; // The result of our Line Trace will be stored here
+	TArray<AActor*> toIgnore; // Need an empty list of ignored actors to give the Line Trace algorithm
+	FRotator eachRot(0.0, 0.0, hAnglePerSample); // Constant rotator for rotating our LiDAR
 
-		// Setup for our Ray Casts
-		FHitResult result; // The result of our Line Trace will be stored here
-		TArray<AActor*> toIgnore; // Need an empty list of ignored actors to give the Line Trace algorithm
+	lidarComponent->AddLocalRotation(eachRot); // Do the first one manually
+	for (; lidarComponent->RelativeRotation.Yaw >= horizontalFOV / 2.0; lidarComponent->AddLocalRotation(eachRot)) {
 		// Make the Ray Casts
 		for (float offset : heightOffsets) {
-			// GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
+			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
 			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
-			if (result.Location.Equals(FVector::ZeroVector)) { // Equals method has tolerance for equals
-				locations.Add(result.Location);
-				// Particles and Printing used to be here, in case we want that again.
+			if (result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
+				points.Add(result.Location.X);
+				points.Add(result.Location.Y);
+				points.Add(result.Location.Z);
+				// NOTE: Particles and Printing used to be here, in case we want that again.
 			}
 		}
 	}
+
+	// A full sweek has been done
+	lidarComponent->SetRelativeRotation(startingRotation);
 }
 
-// Probably static?
+// NOTE: Could potentially save some memory making this static
 float ALidar::calculateHeight(float angle) {
-	// TODO: Maybe use FMath? Don't know the performance difference, just going with what the original blueprint node used
-	// NOTE: FMath uses Radians, not Degrees. I'm sure a function exists to do the conversion
+	// NOTE: Maybe use FMath? Don't know the performance difference, just going with what the original blueprint node used.
+	//       FMath uses Radians, not Degrees. I'm sure a function exists to do the conversion.
 	return UKismetMathLibrary::DegTan(angle) * distance * 100; // 100 was UU to Meters, see above for note.
 	// Multiplying by scale used to be part of the above equation, but it was removed for now while we figure out the cm -> m in Unreal debacle.
 }
