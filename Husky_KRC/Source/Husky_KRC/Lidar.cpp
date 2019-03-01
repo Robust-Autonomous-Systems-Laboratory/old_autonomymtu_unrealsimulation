@@ -95,7 +95,7 @@ void ALidar::doFullCast(TArray<float> &points) {
 		for (float offset : heightOffsets) {
 			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
 			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
-			if (result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
+			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
 				points.Add(result.Location.X);
 				points.Add(result.Location.Y);
 				points.Add(result.Location.Z);
