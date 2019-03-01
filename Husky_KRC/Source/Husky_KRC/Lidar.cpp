@@ -72,6 +72,8 @@ void ALidar::BeginPlay()
 	for (int i = 1; i <= numChannels / 2 - 1; i++) {
 		heightOffsets.Add(this->calculateHeight(i * channelAngle * -1 - _vertAngle + vertAngleOffset));
 	}
+
+	UE_LOG(LogTemp, Display, TEXT("~~~~~ HEIGHT OFFSETS LENGTH = %d"), heightOffsets.Num());
 }
 
 // Called every frame
@@ -85,20 +87,22 @@ void ALidar::Tick(float DeltaTime)
 void ALidar::doFullCast(TArray<float> &points) {
 	// Setup for our Ray Casts
 	points.Empty(); // Start by making sure the points array is empty to start. (It should be, but can't hurt)
-	FHitResult result; // The result of our Line Trace will be stored here
 	TArray<AActor*> toIgnore; // Need an empty list of ignored actors to give the Line Trace algorithm
 	FRotator eachRot(0.0, 0.0, hAnglePerSample); // Constant rotator for rotating our LiDAR
 
 	lidarComponent->AddLocalRotation(eachRot); // Do the first one manually
-	for (; lidarComponent->RelativeRotation.Yaw >= horizontalFOV / 2.0; lidarComponent->AddLocalRotation(eachRot)) {
+	// TODO: This loops infinitely for some reason right now...
+	for (int i = 0; lidarComponent->RelativeRotation.Yaw < horizontalFOV / 2.0 && i < 1; lidarComponent->AddLocalRotation(eachRot), i++) {
 		// Make the Ray Casts
 		for (float offset : heightOffsets) {
+			FHitResult result; // The result of our Line Trace will be stored here
 			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
 			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
 			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
-				points.Add(result.Location.X);
-				points.Add(result.Location.Y);
-				points.Add(result.Location.Z);
+				FVector localLoc = UKismetMathLibrary::InverseTransformLocation(lidarComponent->GetComponentTransform(), result.Location);
+				points.Add(localLoc.X);
+				points.Add(localLoc.Y);
+				points.Add(localLoc.Z);
 				// NOTE: Particles and Printing used to be here, in case we want that again.
 			}
 		}
