@@ -72,8 +72,6 @@ void ALidar::BeginPlay()
 	for (int i = 1; i <= numChannels / 2 - 1; i++) {
 		heightOffsets.Add(this->calculateHeight(i * channelAngle * -1 - _vertAngle + vertAngleOffset));
 	}
-
-	UE_LOG(LogTemp, Display, TEXT("~~~~~ HEIGHT OFFSETS LENGTH = %d"), heightOffsets.Num());
 }
 
 // Called every frame
@@ -91,8 +89,8 @@ void ALidar::doFullCast(TArray<float> &points) {
 	FRotator eachRot(0.0, 0.0, hAnglePerSample); // Constant rotator for rotating our LiDAR
 
 	lidarComponent->AddLocalRotation(eachRot); // Do the first one manually
-	// TODO: This loops infinitely for some reason right now...
-	for (int i = 0; lidarComponent->RelativeRotation.Yaw < horizontalFOV / 2.0 && i < 1; lidarComponent->AddLocalRotation(eachRot), i++) {
+	// NOTE: Added i to force terminating after 800 rotations for now. Otherwise, the loop runs infinitely. Need to find a better way to handle this.
+	for (int i = 0; lidarComponent->RelativeRotation.Yaw < horizontalFOV / 2.0 && i < 800; lidarComponent->AddLocalRotation(eachRot), i++) {
 		// Make the Ray Casts
 		for (float offset : heightOffsets) {
 			FHitResult result; // The result of our Line Trace will be stored here
