@@ -3,17 +3,15 @@
 // ROS Includes
 #include "ROS_actor.h"
 
-// Standard Includes
-#include <algorithm>
-
 #include "ROSTime.h"
 #include "ROSIntegration/Classes/RI/Topic.h"
 #include "ROSIntegration/Classes/ROSIntegrationGameInstance.h"
 #include "ROSIntegration/Public/std_msgs/String.h"
 #include "ROSIntegration/Public/sensor_msgs/PointCloud2.h"
 #include "ROSIntegration/Public/geometry_msgs/Twist.h"
-#include "geometry_msgs/Vector3.h"
-#include "nav_msgs/Odometry.h"
+#include "ROSIntegration/Public/geometry_msgs/Vector3.h"
+#include "ROSIntegration/Public/nav_msgs/Odometry.h"
+#include "ROSIntegration/Public/sensor_msgs/Imu.h"
 
 
 // Sets default values
@@ -35,10 +33,11 @@ void AROS_actor::BeginPlay()
 void AROS_actor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-
+	
 }
 	
 
+	
 // Activate our String Subscriber Function
 void AROS_actor::twistMsgSub(FString TopicName){
 	
@@ -67,23 +66,96 @@ void AROS_actor::twistMsgSub(FString TopicName){
     TwistTopic->Subscribe(TwistCallback);
 }
 
-
-
-// String message function
-void AROS_actor::stringMsg(FString message, FString TopicName, FString frame_id)
-{
+// Activate our String Subscriber Function
+void AROS_actor::imuMsgSub(FString TopicName){
+	
 	// Initialize a topic
-	UTopic *ExampleTopic = NewObject<UTopic>(UTopic::StaticClass());
+	UTopic *ImuTopic = NewObject<UTopic>(UTopic::StaticClass());
 	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
-	ExampleTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("std_msgs/String"));
+	ImuTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("sensor_msgs/Imu"),1);
+	
+	// Create a std::function callback object
+	std::function<void(TSharedPtr<FROSBaseMsg>)> ImuCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
+	{
+		auto Concrete = StaticCastSharedPtr<ROSMessages::sensor_msgs::Imu>(msg);
+		if (Concrete.IsValid())
+		{
+			// UE_LOG(LogROS,Warning,TEXT("Quat: x:%f,y:%f,z:%f,w:%f"),
+			// (*Concrete).orientation.x, (*Concrete).orientation.y, (*Concrete).orientation.z,(*Concrete).orientation.w);
+			
+			// UE_LOG(LogROS,Warning,TEXT("Cov: x:%f,y:%f,z:%f"),
+			// (float)(*Concrete).orientation_covariance[0], (*Concrete).orientation_covariance[4], (*Concrete).orientation_covariance[8]);
+			
+			// UE_LOG(LogROS,Warning,TEXT("Ang: x:%f,y:%f,z:%f"),
+			// (*Concrete).angular_velocity.x, (*Concrete).angular_velocity.y, (*Concrete).angular_velocity.z);
+			
+			// UE_LOG(LogROS,Warning,TEXT("Cov: x:%f,y:%f,z:%f"),
+			// (float)(*Concrete).angular_velocity_covariance[0], (*Concrete).angular_velocity_covariance[4], (*Concrete).angular_velocity_covariance[8]);
+			
+			// UE_LOG(LogROS,Warning,TEXT("Lin: x:%f,y:%f,z:%f"),
+			// (*Concrete).linear_acceleration.x, (*Concrete).linear_acceleration.y, (*Concrete).linear_acceleration.z);
+			
+			// UE_LOG(LogROS,Warning,TEXT("Cov: x:%f,y:%f,z:%f"),
+			// (float)(*Concrete).linear_acceleration_covariance[0], (*Concrete).linear_acceleration_covariance[4], (*Concrete).linear_acceleration_covariance[8]);
+	
+		}
+		return;
+	};
+	
+	// Subscribe to the topic
+    ImuTopic->Subscribe(ImuCallback);
+}
 
+
+
+
+
+
+// GPS odometry message function
+void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient,FString TopicName, FString frame_id, int msgSeq)
+{
+
+	UTopic *imuTopic = NewObject<UTopic>(UTopic::StaticClass());
+	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
+	//void Init(UROSIntegrationCore *Ric, FString Topic, FString MessageType, int32 QueueSize = 10);
+	imuTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("sensor_msgs/Imu"), 1);
+	
 	// (Optional) Advertise the topic
-	ExampleTopic->Advertise();
+	//imuTopic->Advertise();
 
-	// Publish a string to the topic
-	TSharedPtr<ROSMessages::std_msgs::String> StringMessage(new ROSMessages::std_msgs::String(message));
-	ExampleTopic->Publish(StringMessage);
-		
+	// Create an instance of our gps Odom message
+	TSharedPtr<ROSMessages::sensor_msgs::Imu> imuMessage(new ROSMessages::sensor_msgs::Imu());
+	
+	//-------------------Message header creation and population-----------//
+	
+    // Create a ROS time instance
+	// FROSTime(unsigned long Sec, unsigned long Nsec)
+	TSharedPtr<FROSTime> timeNow(new FROSTime());
+	
+	// Create a header instance
+	TSharedPtr<ROSMessages::std_msgs::Header> localHeader(new ROSMessages::std_msgs::Header((uint32)msgSeq, *timeNow, frame_id));
+	
+	// Header(uint32 seq, FROSTime time, FString frame_id)
+	imuMessage->header = *localHeader;
+	
+	// Create a pose instance
+	TSharedPtr<ROSMessages::geometry_msgs::Quaternion> qOrient(new ROSMessages::geometry_msgs::Quaternion(orient.Quaternion()));
+	TSharedPtr<ROSMessages::geometry_msgs::Vector3> angVel(new ROSMessages::geometry_msgs::Vector3(angular));
+	TSharedPtr<ROSMessages::geometry_msgs::Vector3> linAccel(new ROSMessages::geometry_msgs::Vector3(accel));
+
+	// Populate the message
+	imuMessage->orientation = *qOrient;
+	imuMessage->angular_velocity = *angVel;
+	imuMessage->linear_acceleration = *linAccel;
+	
+	// Set up the covariances	
+	double covariance[9] = {0};
+	imuMessage->orientation_covariance = TArray<double>(covariance, 9);
+	imuMessage->angular_velocity_covariance = TArray<double>(covariance, 9);
+	imuMessage->linear_acceleration_covariance = TArray<double>(covariance, 9);
+	
+	imuTopic->Publish(imuMessage);
+	
 }
 
 // GPS odometry message function <-- Still needs updated to attach only once, maybe...
@@ -139,7 +211,6 @@ void AROS_actor::gpsOdomMsg(const FVector &position, FString TopicName, FString 
 	
 
 	gpsTopic->Publish(gpsOdomMessage);
-		
 }
 
 

@@ -2,6 +2,8 @@
 
 #pragma once
 
+// Standard Includes
+#include <algorithm>
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
@@ -11,10 +13,6 @@ UCLASS()
 class HUSKY_KRC_API AROS_actor : public AActor
 {
 	GENERATED_BODY()
-	
-	// Activate our String publisher
-	UFUNCTION(BlueprintCallable, Category="String Publisher")
-	virtual void stringMsg(FString message, FString TopicName, FString frame_id);
 	
 	// pointCloud2 publisher. Data port expects vector in x,y,z order concatenated.
 	UFUNCTION(BlueprintCallable, Category="pointCloud2 Publisher")
@@ -27,6 +25,14 @@ class HUSKY_KRC_API AROS_actor : public AActor
 	// GPS position publisher. X Y Z position in FVector
 	UFUNCTION(BlueprintCallable, Category="GPS position Publisher")	
 	virtual void gpsOdomMsg(const FVector &position, FString TopicName, FString frame_id, int msgSeq);
+	
+	// IMU message publisher function
+	UFUNCTION(BlueprintCallable, Category="GPS position Publisher")		
+	virtual void imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient,FString TopicName, FString frame_id, int msgSeq);
+		
+	// Activate our Imu Subscriber Function
+	UFUNCTION(BlueprintCallable, Category="Imu Subscriber")
+	void imuMsgSub(FString TopicName);
 	
 public:	
 	// Sets default values for this actor's properties
