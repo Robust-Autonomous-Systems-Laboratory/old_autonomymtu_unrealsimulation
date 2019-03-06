@@ -4,6 +4,7 @@
 
 // Standard Includes
 #include <algorithm>
+#include <functional>
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
@@ -54,6 +55,7 @@ protected:
 
 private:	
 
-	
-
+	// Callback functions. Placed here so they exist in memory the whole time while the Actor is in play.
+	std::function<void(TSharedPtr<FROSBaseMsg>)> TwistCallback;
+	std::function<void(TSharedPtr<FROSBaseMsg>)> ImuCallback;
 };

@@ -50,7 +50,7 @@ void AROS_actor::twistMsgSub(FString TopicName){
 	TwistTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("geometry_msgs/Twist"),1);
 	
 	// Create a std::function callback object
-	std::function<void(TSharedPtr<FROSBaseMsg>)> TwistCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
+	TwistCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
 	{
 		auto Concrete = StaticCastSharedPtr<ROSMessages::geometry_msgs::Twist>(msg);
 		if (Concrete.IsValid())
@@ -78,7 +78,7 @@ void AROS_actor::imuMsgSub(FString TopicName){
 	ImuTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("sensor_msgs/Imu"),1);
 	
 	// Create a std::function callback object
-	std::function<void(TSharedPtr<FROSBaseMsg>)> ImuCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
+	ImuCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
 	{
 		auto Concrete = StaticCastSharedPtr<ROSMessages::sensor_msgs::Imu>(msg);
 		if (Concrete.IsValid())
