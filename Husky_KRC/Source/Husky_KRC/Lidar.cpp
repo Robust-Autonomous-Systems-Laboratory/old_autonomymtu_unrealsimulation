@@ -1,0 +1,120 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#include "Lidar.h"
+#include "ConstructorHelpers.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
+#include "Kismet/KismetMathLibrary.h"
+#include "Kismet/KismetSystemLibrary.h"
+
+
+// Sets default values
+ALidar::ALidar() : horizontalFOV(120.0), verticalFOV(30.0), distance(30.0), numChannels(16), vertAngleOffset(0.0), hAnglePerSample(0.1)
+{
+ 	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
+	PrimaryActorTick.bCanEverTick = false;
+	// NOTE: Changed the above to false as we are now manually calling the Ray Cast method. Might want to turn this back on later.
+
+	// Creates parent LiDAR component
+	lidarComponent = CreateDefaultSubobject<USceneComponent>(TEXT("LiDAR"));
+	lidarComponent->SetupAttachment(RootComponent);
+
+	// Creates the cylinder of the actual LiDAR sensors
+	UStaticMeshComponent* cylinder = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Cylinder"));
+	cylinder->SetupAttachment(lidarComponent);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> cylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (cylinderMesh.Succeeded()) {
+		cylinder->SetStaticMesh(cylinderMesh.Object);
+		cylinder->SetRelativeScale3D(FVector(0.25, 0.25, 0.25));
+	}
+
+	// Creates the start trace arrow
+	startTrace = CreateDefaultSubobject<UArrowComponent>(TEXT("Start Trace Location"));
+	startTrace->SetupAttachment(lidarComponent);
+	startTrace->SetRelativeLocation(FVector(55.0, 0.0, 0.0));
+
+	// Creates the end trace arrow
+	endTrace = CreateDefaultSubobject<UArrowComponent>(TEXT("End Trace Location"));
+	endTrace->SetupAttachment(lidarComponent);
+	endTrace->SetRelativeLocation(FVector(55.0, 0.0, 0.0));
+}
+
+// Called when the game starts or when spawned
+void ALidar::BeginPlay()
+{
+	Super::BeginPlay();
+	
+	// Set the starting rotation
+	startingRotation = lidarComponent->RelativeRotation;
+	startingRotation.Yaw -= (horizontalFOV / 2.0);
+
+	// NOTE: This may no longer be needed, as it was only used for Printing/Spawning Particles.
+	// FVector startingLocation = lidarComponent->GetComponentLocation();
+
+	// Calculate the End Arrow offset
+	FVector endTraceLocation = endTrace->RelativeLocation;
+	endTraceLocation.X += (distance * 100); // NOTE: 100 was UU to Meters var from original Blueprint. We're looking into changing the editor as a whole into Meters to avoid this step.
+	endTrace->AddLocalOffset(endTraceLocation, false, nullptr, ETeleportType::TeleportPhysics);
+
+	// --- CALCULATING CHANNEL HEIGHT OFFSETS ---
+	float channelAngle = verticalFOV / (numChannels - 1);
+	float _vertAngle = channelAngle / 2.0;
+
+	// Channels above the center
+	for (int i = 1; i <= numChannels / 2; i++) {
+		heightOffsets.Add(this->calculateHeight(i * channelAngle - _vertAngle + vertAngleOffset));
+	}
+
+	// Center channel
+	heightOffsets.Add(this->calculateHeight(_vertAngle * -1 + vertAngleOffset));
+
+	// Channels below the center
+	for (int i = 1; i <= numChannels / 2 - 1; i++) {
+		heightOffsets.Add(this->calculateHeight(i * channelAngle * -1 - _vertAngle + vertAngleOffset));
+	}
+}
+
+// Called every frame
+void ALidar::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	// NOTE: Might want to call doFullCast here later. For now, it will be called manually
+}
+
+void ALidar::doFullCast(TArray<float> &points) {
+	// Setup for our Ray Casts
+	points.Empty(); // Start by making sure the points array is empty to start. (It should be, but can't hurt)
+	TArray<AActor*> toIgnore; // Need an empty list of ignored actors to give the Line Trace algorithm
+	FRotator eachRot(0.0, 0.0, hAnglePerSample); // Constant rotator for rotating our LiDAR
+
+	lidarComponent->AddLocalRotation(eachRot); // Do the first one manually
+	// NOTE: Added i to force terminating after 800 rotations for now. Otherwise, the loop runs infinitely. Need to find a better way to handle this.
+	for (int i = 0; lidarComponent->RelativeRotation.Yaw < horizontalFOV / 2.0 && i < 800; lidarComponent->AddLocalRotation(eachRot), i++) {
+		// Make the Ray Casts
+		for (float offset : heightOffsets) {
+			FHitResult result; // The result of our Line Trace will be stored here
+			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
+			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
+			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
+				FVector localLoc = UKismetMathLibrary::InverseTransformLocation(lidarComponent->GetComponentTransform(), result.Location);
+				points.Add(localLoc.X);
+				points.Add(localLoc.Y);
+				points.Add(localLoc.Z);
+				// NOTE: Particles and Printing used to be here, in case we want that again.
+			}
+		}
+	}
+
+	// A full sweek has been done
+	lidarComponent->SetRelativeRotation(startingRotation);
+}
+
+// NOTE: Could potentially save some memory making this static
+float ALidar::calculateHeight(float angle) {
+	// NOTE: Maybe use FMath? Don't know the performance difference, just going with what the original blueprint node used.
+	//       FMath uses Radians, not Degrees. I'm sure a function exists to do the conversion.
+	return UKismetMathLibrary::DegTan(angle) * distance * 100; // 100 was UU to Meters, see above for note.
+	// Multiplying by scale used to be part of the above equation, but it was removed for now while we figure out the cm -> m in Unreal debacle.
+}
+
