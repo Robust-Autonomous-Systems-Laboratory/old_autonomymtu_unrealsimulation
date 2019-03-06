@@ -22,6 +22,17 @@ AROS_actor::AROS_actor()
 
 }
 
+AROS_actor::~AROS_actor() {
+	if (TwistCallback != nullptr) {
+		delete TwistCallback;
+		TwistCallback = nullptr;
+	}
+	if (ImuCallback != nullptr) {
+		delete ImuCallback;
+		ImuCallback = nullptr;
+	}
+}
+
 // Called when the game starts or when spawned
 void AROS_actor::BeginPlay()
 {
@@ -50,7 +61,7 @@ void AROS_actor::twistMsgSub(FString TopicName){
 	TwistTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("geometry_msgs/Twist"),1);
 	
 	// Create a std::function callback object
-	TwistCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
+	TwistCallback = new std::function<void(TSharedPtr<FROSBaseMsg>)>([&](TSharedPtr<FROSBaseMsg> msg) -> void
 	{
 		auto Concrete = StaticCastSharedPtr<ROSMessages::geometry_msgs::Twist>(msg);
 		if (Concrete.IsValid())
@@ -63,10 +74,10 @@ void AROS_actor::twistMsgSub(FString TopicName){
 			OnTwistMessage(linear, angular);
 		}
 		return;
-	};
+	});
 	
 	// Subscribe to the topic
-    TwistTopic->Subscribe(TwistCallback);
+    TwistTopic->Subscribe(*TwistCallback);
 }
 
 // Activate our String Subscriber Function
@@ -78,7 +89,7 @@ void AROS_actor::imuMsgSub(FString TopicName){
 	ImuTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("sensor_msgs/Imu"),1);
 	
 	// Create a std::function callback object
-	ImuCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
+	ImuCallback = new std::function<void(TSharedPtr<FROSBaseMsg>)>([&](TSharedPtr<FROSBaseMsg> msg) -> void
 	{
 		auto Concrete = StaticCastSharedPtr<ROSMessages::sensor_msgs::Imu>(msg);
 		if (Concrete.IsValid())
@@ -103,10 +114,10 @@ void AROS_actor::imuMsgSub(FString TopicName){
 	
 		}
 		return;
-	};
+	});
 	
 	// Subscribe to the topic
-    ImuTopic->Subscribe(ImuCallback);
+    ImuTopic->Subscribe(*ImuCallback);
 }
 
 
