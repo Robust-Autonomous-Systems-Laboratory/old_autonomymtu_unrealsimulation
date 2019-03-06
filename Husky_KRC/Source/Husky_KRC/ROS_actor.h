@@ -42,6 +42,8 @@ class HUSKY_KRC_API AROS_actor : public AActor
 public:	
 	// Sets default values for this actor's properties
 	AROS_actor();
+
+	~AROS_actor();
 	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
@@ -56,6 +58,6 @@ protected:
 private:	
 
 	// Callback functions. Placed here so they exist in memory the whole time while the Actor is in play.
-	std::function<void(TSharedPtr<FROSBaseMsg>)> TwistCallback;
-	std::function<void(TSharedPtr<FROSBaseMsg>)> ImuCallback;
+	std::function<void(TSharedPtr<FROSBaseMsg>)>* TwistCallback = nullptr;
+	std::function<void(TSharedPtr<FROSBaseMsg>)>* ImuCallback = nullptr;
 };
