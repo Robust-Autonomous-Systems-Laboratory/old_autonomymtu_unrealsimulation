@@ -32,7 +32,11 @@ class HUSKY_KRC_API AROS_actor : public AActor
 		
 	// Activate our Imu Subscriber Function
 	UFUNCTION(BlueprintCallable, Category="Imu Subscriber")
-	void imuMsgSub(FString TopicName);
+	virtual void imuMsgSub(FString TopicName);
+	
+	// Use simulation time?
+	UFUNCTION(BlueprintCallable, Category="Sim Time Setter")
+	virtual void simTime(bool useSimTime); 
 	
 public:	
 	// Sets default values for this actor's properties

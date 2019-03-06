@@ -36,8 +36,11 @@ void AROS_actor::Tick(float DeltaTime)
 	
 }
 	
-
-	
+// Use sim time?
+void AROS_actor::simTime(bool useSimTime){ 
+	FROSTime::SetUseSimTime(useSimTime);
+}
+		
 // Activate our String Subscriber Function
 void AROS_actor::twistMsgSub(FString TopicName){
 	
@@ -108,9 +111,6 @@ void AROS_actor::imuMsgSub(FString TopicName){
 
 
 
-
-
-
 // GPS odometry message function
 void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient,FString TopicName, FString frame_id, int msgSeq)
 {
@@ -128,12 +128,8 @@ void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRot
 	
 	//-------------------Message header creation and population-----------//
 	
-    // Create a ROS time instance
-	// FROSTime(unsigned long Sec, unsigned long Nsec)
-	TSharedPtr<FROSTime> timeNow(new FROSTime());
-	
 	// Create a header instance
-	TSharedPtr<ROSMessages::std_msgs::Header> localHeader(new ROSMessages::std_msgs::Header((uint32)msgSeq, *timeNow, frame_id));
+	TSharedPtr<ROSMessages::std_msgs::Header> localHeader(new ROSMessages::std_msgs::Header((uint32)msgSeq, FROSTime::Now(), frame_id));
 	
 	// Header(uint32 seq, FROSTime time, FString frame_id)
 	imuMessage->header = *localHeader;
@@ -149,7 +145,7 @@ void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRot
 	imuMessage->linear_acceleration = *linAccel;
 	
 	// Set up the covariances	
-	double covariance[9] = {0};
+	double covariance[9] = {0.01, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.01};
 	imuMessage->orientation_covariance = TArray<double>(covariance, 9);
 	imuMessage->angular_velocity_covariance = TArray<double>(covariance, 9);
 	imuMessage->linear_acceleration_covariance = TArray<double>(covariance, 9);
@@ -175,12 +171,8 @@ void AROS_actor::gpsOdomMsg(const FVector &position, FString TopicName, FString 
 	
 	//-------------------Message header creation and population-----------//
 	
-    // Create a ROS time instance
-	// FROSTime(unsigned long Sec, unsigned long Nsec)
-	TSharedPtr<FROSTime> timeNow(new FROSTime());
-	
 	// Create a header instance
-	TSharedPtr<ROSMessages::std_msgs::Header> localHeader(new ROSMessages::std_msgs::Header((uint32)msgSeq, *timeNow, frame_id));
+	TSharedPtr<ROSMessages::std_msgs::Header> localHeader(new ROSMessages::std_msgs::Header((uint32)msgSeq, FROSTime::Now(), frame_id));
 	
 	// Header(uint32 seq, FROSTime time, FString frame_id)
 	gpsOdomMessage->header = *localHeader;
@@ -201,7 +193,7 @@ void AROS_actor::gpsOdomMsg(const FVector &position, FString TopicName, FString 
 	
 	
 	// Set up the covariances	
-	double covariance[36] = {0};
+	double covariance[36] = {0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01};
 	poseWCov->covariance = TArray<double>(covariance, 36);
 	twistWCov->covariance = TArray<double>(covariance, 36);
 	
@@ -231,12 +223,8 @@ void AROS_actor::pointCloud2Msg(const float &data, FString TopicName, FString fr
 	
 	//-------------------Message header creation and population-----------//
 	
-    // Create a ROS time instance
-	// FROSTime(unsigned long Sec, unsigned long Nsec)
-	TSharedPtr<FROSTime> timeNow(new FROSTime());
-	
 	// Create a header instance
-	TSharedPtr<ROSMessages::std_msgs::Header> localHeader(new ROSMessages::std_msgs::Header((uint32)cloudSeq, *timeNow, frame_id));
+	TSharedPtr<ROSMessages::std_msgs::Header> localHeader(new ROSMessages::std_msgs::Header((uint32)cloudSeq, FROSTime::Now(), frame_id));
 	
 	
     // Create our data fields array
