@@ -74,15 +74,15 @@ void ALidar::BeginPlay()
 
 	// Channels above the center
 	for (int i = 1; i <= numChannels / 2; i++) {
-		heightOffsets.Add(this->calculateHeight(i * channelAngle - _vertAngle + vertAngleOffset));
+		heightOffsets.Add(calculateHeight(i * channelAngle - _vertAngle + vertAngleOffset));
 	}
 
 	// Center channel
-	heightOffsets.Add(this->calculateHeight(_vertAngle * -1 + vertAngleOffset));
+	heightOffsets.Add(calculateHeight(_vertAngle * -1 + vertAngleOffset));
 
 	// Channels below the center
 	for (int i = 1; i <= numChannels / 2 - 1; i++) {
-		heightOffsets.Add(this->calculateHeight(i * channelAngle * -1 - _vertAngle + vertAngleOffset));
+		heightOffsets.Add(calculateHeight(i * channelAngle * -1 - _vertAngle + vertAngleOffset));
 	}
 }
 
@@ -109,7 +109,8 @@ void ALidar::doFullCast(TArray<float> &points) {
 			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
 			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
 			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
-				FVector localLoc = UKismetMathLibrary::InverseTransformLocation(lidarComponent->GetComponentTransform(), result.Location);
+				// Convert absolute location returned by LineTrace to relative to us location
+				FVector localLoc = GetTransform().InverseTransformPosition(result.Location);
 				points.Add(localLoc.X);
 				points.Add(localLoc.Y);
 				points.Add(localLoc.Z);
@@ -118,14 +119,13 @@ void ALidar::doFullCast(TArray<float> &points) {
 		}
 	}
 
-	// A full sweek has been done
+	// A full sweep has been done
 	lidarComponent->SetRelativeRotation(startingRotation);
 }
 
-// NOTE: Could potentially save some memory making this static
-float ALidar::calculateHeight(float angle) {
-	// NOTE: Maybe use FMath? Don't know the performance difference, just going with what the original blueprint node used.
-	//       FMath uses Radians, not Degrees. I'm sure a function exists to do the conversion.
+// Small performance boost in startup when inlined
+FORCEINLINE float ALidar::calculateHeight(float angle) {
+	// DegTan is inlined to FMath::Tan with a degrees to radians conversion
 	return UKismetMathLibrary::DegTan(angle) * distance * 100; // 100 was UU to Meters, see above for note.
 	// Multiplying by scale used to be part of the above equation, but it was removed for now while we figure out the cm -> m in Unreal debacle.
 }
