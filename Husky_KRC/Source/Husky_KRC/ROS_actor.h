@@ -57,7 +57,7 @@ protected:
 
 private:	
 
-	// Callback functions. Placed here so they exist in memory the whole time while the Actor is in play.
-	std::function<void(TSharedPtr<FROSBaseMsg>)>* TwistCallback = nullptr;
-	std::function<void(TSharedPtr<FROSBaseMsg>)>* ImuCallback = nullptr;
+	// Callback functions.
+	TSharedPtr<std::function<void(TSharedPtr<FROSBaseMsg>)>> TwistCallback;
+	TSharedPtr<std::function<void(TSharedPtr<FROSBaseMsg>)>> ImuCallback;
 };
