@@ -24,7 +24,7 @@ ALidar::ALidar() : horizontalFOV(120.0), verticalFOV(30.0), distance(30.0), numC
     cylinder->SetupAttachment(lidarComponent);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> cylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	if (cylinderMesh.Succeeded()) {
-		UE_LOG(LogTemp, Warning, TEXT("This worked"));
+		//UE_LOG(LogTemp, Warning, TEXT("This worked"));
 		//cylinder->SetStaticMesh(cylinderMesh.Object);
 		cylinder->SetRelativeScale3D(FVector(0.25, 0.25, 0.25));
 	}
