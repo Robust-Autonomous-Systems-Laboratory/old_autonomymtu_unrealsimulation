@@ -122,7 +122,7 @@ void AROS_actor::imuMsgSub(FString TopicName){
 
 
 
-// GPS odometry message function
+// IMU message function
 void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient,FString TopicName, FString frame_id, int msgSeq)
 {
 
@@ -215,6 +215,60 @@ void AROS_actor::gpsOdomMsg(const FVector &position, FString TopicName, FString 
 
 	gpsTopic->Publish(gpsOdomMessage);
 }
+
+// Wheel odometry message function
+void AROS_actor::wheelOdomMsg(const FVector &position, FString TopicName, FString frame_id, int msgSeq)
+{
+
+	UTopic *odomTopic = NewObject<UTopic>(UTopic::StaticClass());
+	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
+	//void Init(UROSIntegrationCore *Ric, FString Topic, FString MessageType, int32 QueueSize = 10);
+	odomTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("nav_msgs/Odometry"), 1);
+	
+	// (Optional) Advertise the topic
+	odomTopic->Advertise();
+
+	// Create an instance of our gps Odom message
+	TSharedPtr<ROSMessages::nav_msgs::Odometry> wheelOdomMessage(new ROSMessages::nav_msgs::Odometry());
+	
+	//-------------------Message header creation and population-----------//
+	
+	// Create a header instance
+	TSharedPtr<ROSMessages::std_msgs::Header> localHeader(new ROSMessages::std_msgs::Header((uint32)msgSeq, FROSTime::Now(), frame_id));
+	
+	// Header(uint32 seq, FROSTime time, FString frame_id)
+	wheelOdomMessage->header = *localHeader;
+	
+	// No child frame
+	//wheelOdomMessage->child_frame_id = '';
+	
+	// Create a pose instance
+	TSharedPtr<ROSMessages::geometry_msgs::PoseWithCovariance> poseWCov(new ROSMessages::geometry_msgs::PoseWithCovariance());
+	TSharedPtr<ROSMessages::geometry_msgs::Pose> pose(new ROSMessages::geometry_msgs::Pose());
+	TSharedPtr<ROSMessages::geometry_msgs::Point> point(new ROSMessages::geometry_msgs::Point());
+	TSharedPtr<ROSMessages::geometry_msgs::TwistWithCovariance> twistWCov(new ROSMessages::geometry_msgs::TwistWithCovariance());
+	
+	// May need to populate Twist instead of position since this will be wheel odom
+	point->x = position.X;//x
+	point->y = position.Y;//y
+	point->z = position.Z;//z
+	pose->position = *point;
+	poseWCov->pose = *pose;
+	
+	
+	// Set up the covariances	
+	double covariance[36] = {0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01};
+	poseWCov->covariance = TArray<double>(covariance, 36);
+	twistWCov->covariance = TArray<double>(covariance, 36);
+	
+	// Populate the Odom message
+	wheelOdomMessage->pose = *poseWCov;
+	wheelOdomMessage->twist = *twistWCov;
+	
+
+	gpsTopic->Publish(wheelOdomMessage);
+}
+
 
 
 // pointCloud2 message function <-- Still needs updated to attach only once

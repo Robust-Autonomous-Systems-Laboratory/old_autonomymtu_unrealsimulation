@@ -27,8 +27,12 @@ class HUSKY_KRC_API AROS_actor : public AActor
 	UFUNCTION(BlueprintCallable, Category="GPS position Publisher")	
 	virtual void gpsOdomMsg(const FVector &position, FString TopicName, FString frame_id, int msgSeq);
 	
+	// Wheel Odometry publisher
+	UFUNCTION(BlueprintCallable, Category="Wheel odom Publisher")	
+	virtual void wheelOdomMsg(const FVector &position, FString TopicName, FString frame_id, int msgSeq);
+	
 	// IMU message publisher function
-	UFUNCTION(BlueprintCallable, Category="GPS position Publisher")		
+	UFUNCTION(BlueprintCallable, Category="IMU msg Publisher")		
 	virtual void imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient,FString TopicName, FString frame_id, int msgSeq);
 		
 	// Activate our Imu Subscriber Function
