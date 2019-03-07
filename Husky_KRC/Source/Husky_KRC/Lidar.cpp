@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 
 // Sets default values
@@ -22,12 +23,22 @@ ALidar::ALidar() : horizontalFOV(120.0), verticalFOV(30.0), distance(30.0), numC
 	// Creates the cylinder of the actual LiDAR sensors
 	UStaticMeshComponent* cylinder = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Cylinder"));
     cylinder->SetupAttachment(lidarComponent);
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> cylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	// Setup Static Mesh
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> cylinderMesh(TEXT("StaticMesh'/Engine/BasicShapes/Cylinder.Cylinder'"));
 	if (cylinderMesh.Succeeded()) {
-		//UE_LOG(LogTemp, Warning, TEXT("This worked"));
-		//cylinder->SetStaticMesh(cylinderMesh.Object);
-		cylinder->SetRelativeScale3D(FVector(0.25, 0.25, 0.25));
+		cylinder->SetStaticMesh(cylinderMesh.Object);
+		// Turn off collision, otherwise the Husky becomes Airborne!
+		cylinder->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		cylinder->SetCollisionResponseToChannel(ECollisionChannel::ECC_Visibility, ECollisionResponse::ECR_Ignore);
+		cylinder->SetCollisionResponseToChannel(ECollisionChannel::ECC_Camera, ECollisionResponse::ECR_Ignore);
 	}
+	// Setup Material for Static Mesh
+	static ConstructorHelpers::FObjectFinder<UMaterial> basicMaterial(TEXT("Material'/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial'"));
+	if (basicMaterial.Succeeded()) {
+		cylinder->SetMaterial(0, UMaterialInstanceDynamic::Create(basicMaterial.Object, cylinder));
+	}
+	cylinder->SetRelativeScale3D(FVector(0.25, 0.25, 0.25));
+	
 
 	// Creates the start trace arrow
 	startTrace = CreateDefaultSubobject<UArrowComponent>(TEXT("Start Trace Location"));
