@@ -44,11 +44,13 @@ ALidar::ALidar() : horizontalFOV(120.0), verticalFOV(30.0), distance(30.0), numC
 	startTrace = CreateDefaultSubobject<UArrowComponent>(TEXT("Start Trace Location"));
 	startTrace->SetupAttachment(lidarComponent);
 	startTrace->SetRelativeLocation(FVector(55.0, 0.0, 0.0));
+	startTrace->SetHiddenInGame(true);
 
 	// Creates the end trace arrow
 	endTrace = CreateDefaultSubobject<UArrowComponent>(TEXT("End Trace Location"));
 	endTrace->SetupAttachment(lidarComponent);
 	endTrace->SetRelativeLocation(FVector(55.0, 0.0, 0.0));
+	endTrace->SetHiddenInGame(true);
 }
 
 // Called when the game starts or when spawned
