@@ -100,19 +100,18 @@ void ALidar::doFullCast(TArray<float> &points) {
 	// Setup for our Ray Casts
 	points.Empty(); // Start by making sure the points array is empty to start. (It should be, but can't hurt)
 	TArray<AActor*> toIgnore; // Need an empty list of ignored actors to give the Line Trace algorithm
-	FRotator eachRot(0.0, 0.0, hAnglePerSample); // Constant rotator for rotating our LiDAR
+	FRotator eachRot(0.0, hAnglePerSample, 0.0); // Constant rotator for rotating our LiDAR
 
 	lidarComponent->AddLocalRotation(eachRot); // Do the first one manually
-	// NOTE: Added i to force terminating after 800 rotations for now. Otherwise, the loop runs infinitely. Need to find a better way to handle this.
-	for (int i = 0; lidarComponent->RelativeRotation.Yaw < horizontalFOV / 2.0 && i < 800; lidarComponent->AddLocalRotation(eachRot), i++) {
+	for (; lidarComponent->RelativeRotation.Yaw < horizontalFOV / 2.0; lidarComponent->AddLocalRotation(eachRot)) {
 		// Make the Ray Casts
 		for (float offset : heightOffsets) {
 			FHitResult result; // The result of our Line Trace will be stored here
 			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
 			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
 			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
-				// Convert absolute location returned by LineTrace to relative to us location
-				FVector localLoc = GetTransform().InverseTransformPosition(result.Location);
+				// Move the points returned from LineTrace to be in our frame
+				FVector localLoc = RootComponent->GetComponentTransform().InverseTransformPosition(result.Location);
 				points.Add(localLoc.X);
 				points.Add(localLoc.Y);
 				points.Add(localLoc.Z);
