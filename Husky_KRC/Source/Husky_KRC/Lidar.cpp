@@ -108,10 +108,11 @@ void ALidar::doFullCast(TArray<float> &points) {
 		for (float offset : heightOffsets) {
 			FHitResult result; // The result of our Line Trace will be stored here
 			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
-			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
+			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::ForOneFrame, result, true);
 			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
 				// Move the points returned from LineTrace to be in our frame
-				FVector localLoc = RootComponent->GetComponentTransform().InverseTransformPosition(result.Location);
+				FTransform tempT = lidarComponent->GetAttachParent()->GetComponentTransform().Inverse();
+				FVector localLoc = tempT.TransformPosition(result.Location);
 				points.Add(localLoc.X);
 				points.Add(localLoc.Y);
 				points.Add(localLoc.Z);
@@ -127,7 +128,7 @@ void ALidar::doFullCast(TArray<float> &points) {
 // Small performance boost in startup when inlined
 FORCEINLINE float ALidar::calculateHeight(float angle) {
 	// DegTan is inlined to FMath::Tan with a degrees to radians conversion
-	return UKismetMathLibrary::DegTan(angle) * distance * 100; // 100 was UU to Meters, see above for note.
+	return UKismetMathLibrary::DegTan(angle) * distance * 100 ; // 100 was UU to Meters, see above for note.
 	// Multiplying by scale used to be part of the above equation, but it was removed for now while we figure out the cm -> m in Unreal debacle.
 }
 
