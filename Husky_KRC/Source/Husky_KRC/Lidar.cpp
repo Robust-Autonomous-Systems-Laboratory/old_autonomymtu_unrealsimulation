@@ -10,7 +10,7 @@
 
 
 // Sets default values
-ALidar::ALidar() : horizontalFOV(120.0), verticalFOV(30.0), distance(30.0), numChannels(16), vertAngleOffset(0.0), hAnglePerSample(0.1)
+ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), distance(30.0), numChannels(16), vertAngleOffset(0.0), hAnglePerSample(0.1)
 {
  	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = false;
@@ -60,7 +60,16 @@ void ALidar::BeginPlay()
 	
 	// Set the starting rotation
 	startingRotation = lidarComponent->RelativeRotation;
-	startingRotation.Yaw -= (horizontalFOV / 2.0);
+	
+	// Just a sanity check....
+	if(scanStartAngle > scanEndAngle){
+		float temp = scanStartAngle;
+		scanStartAngle = scanEndAngle;
+		scanEndAngle = temp;
+	}
+	
+	startingRotation.Yaw = scanStartAngle;
+
 
 	// NOTE: This may no longer be needed, as it was only used for Printing/Spawning Particles.
 	// FVector startingLocation = lidarComponent->GetComponentLocation();
@@ -103,19 +112,22 @@ void ALidar::doFullCast(TArray<float> &points) {
 	FRotator eachRot(0.0, hAnglePerSample, 0.0); // Constant rotator for rotating our LiDAR
 
 	lidarComponent->AddLocalRotation(eachRot); // Do the first one manually
-	for (; lidarComponent->RelativeRotation.Yaw < horizontalFOV / 2.0; lidarComponent->AddLocalRotation(eachRot)) {
+	for (; lidarComponent->RelativeRotation.Yaw < scanEndAngle; lidarComponent->AddLocalRotation(eachRot)) {
 		// Make the Ray Casts
 		for (float offset : heightOffsets) {
 			FHitResult result; // The result of our Line Trace will be stored here
 			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
-			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::ForOneFrame, result, true);
+			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
 			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
 				// Move the points returned from LineTrace to be in our frame
 				FTransform tempT = lidarComponent->GetAttachParent()->GetComponentTransform().Inverse();
-				FVector localLoc = tempT.TransformPosition(result.Location);
+				FVector localLoc = tempT.TransformPosition(result.Location)/100;
+				// Flip vector about our X axis
+				localLoc = UKismetMathLibrary::RotateAngleAxis(localLoc, 180, FVector(1,0,0));
+
 				points.Add(localLoc.X);
 				points.Add(localLoc.Y);
-				points.Add(localLoc.Z);
+				points.Add(-localLoc.Z);
 				// NOTE: Particles and Printing used to be here, in case we want that again.
 			}
 		}

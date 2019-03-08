@@ -27,8 +27,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Lidar", DisplayName="Generate Full Point Cloud")
 	void doFullCast(TArray<float> &points);
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", DisplayName="Horizontal FOV")
-	float horizontalFOV;
+	// Must be more than -180*
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", DisplayName="Start Angle of Scan From X axis")
+	float scanStartAngle;
+	
+	// Must be less than 180*
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", DisplayName="End Angle of Scan From X axis")
+	float scanEndAngle;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", DisplayName="Vertical FOV")
 	float verticalFOV;
