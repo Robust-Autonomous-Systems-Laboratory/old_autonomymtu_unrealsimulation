@@ -4,10 +4,10 @@
 
 // Standard Includes
 #include <algorithm>
-#include <functional>
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
+#include "ROSIntegration/Classes/RI/Topic.h"
 #include "ROS_actor.generated.h"
 
 UCLASS()
@@ -46,8 +46,6 @@ class HUSKY_KRC_API AROS_actor : public AActor
 public:	
 	// Sets default values for this actor's properties
 	AROS_actor();
-
-	~AROS_actor();
 	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
@@ -61,7 +59,12 @@ protected:
 
 private:	
 
-	// Callback functions. Placed here so they exist in memory the whole time while the Actor is in play.
-	std::function<void(TSharedPtr<FROSBaseMsg>)>* TwistCallback = nullptr;
-	std::function<void(TSharedPtr<FROSBaseMsg>)>* ImuCallback = nullptr;
+	// Topics for subscribers!
+	// These need to be property'd so that they don't get garbage collected
+	// https://github.com/code-iai/ROSIntegration/issues/32
+	UPROPERTY()
+	UTopic* TwistTopic;
+
+	UPROPERTY()
+	UTopic* ImuTopic;
 };

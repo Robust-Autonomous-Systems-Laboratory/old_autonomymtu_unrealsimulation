@@ -6,10 +6,11 @@
 #include "Engine/World.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 
 // Sets default values
-ALidar::ALidar() : horizontalFOV(120.0), verticalFOV(30.0), distance(30.0), numChannels(16), vertAngleOffset(0.0), hAnglePerSample(0.1)
+ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), distance(30.0), numChannels(16), vertAngleOffset(0.0), hAnglePerSample(0.1)
 {
  	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = false;
@@ -22,22 +23,34 @@ ALidar::ALidar() : horizontalFOV(120.0), verticalFOV(30.0), distance(30.0), numC
 	// Creates the cylinder of the actual LiDAR sensors
 	UStaticMeshComponent* cylinder = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Cylinder"));
     cylinder->SetupAttachment(lidarComponent);
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> cylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	// Setup Static Mesh
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> cylinderMesh(TEXT("StaticMesh'/Engine/BasicShapes/Cylinder.Cylinder'"));
 	if (cylinderMesh.Succeeded()) {
-		//UE_LOG(LogTemp, Warning, TEXT("This worked"));
-		//cylinder->SetStaticMesh(cylinderMesh.Object);
-		cylinder->SetRelativeScale3D(FVector(0.25, 0.25, 0.25));
+		cylinder->SetStaticMesh(cylinderMesh.Object);
+		// Turn off collision, otherwise the Husky becomes Airborne!
+		cylinder->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		cylinder->SetCollisionResponseToChannel(ECollisionChannel::ECC_Visibility, ECollisionResponse::ECR_Ignore);
+		cylinder->SetCollisionResponseToChannel(ECollisionChannel::ECC_Camera, ECollisionResponse::ECR_Ignore);
 	}
+	// Setup Material for Static Mesh
+	static ConstructorHelpers::FObjectFinder<UMaterial> basicMaterial(TEXT("Material'/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial'"));
+	if (basicMaterial.Succeeded()) {
+		cylinder->SetMaterial(0, UMaterialInstanceDynamic::Create(basicMaterial.Object, cylinder));
+	}
+	cylinder->SetRelativeScale3D(FVector(0.25, 0.25, 0.25));
+	
 
 	// Creates the start trace arrow
 	startTrace = CreateDefaultSubobject<UArrowComponent>(TEXT("Start Trace Location"));
 	startTrace->SetupAttachment(lidarComponent);
 	startTrace->SetRelativeLocation(FVector(55.0, 0.0, 0.0));
+	startTrace->SetHiddenInGame(true);
 
 	// Creates the end trace arrow
 	endTrace = CreateDefaultSubobject<UArrowComponent>(TEXT("End Trace Location"));
 	endTrace->SetupAttachment(lidarComponent);
 	endTrace->SetRelativeLocation(FVector(55.0, 0.0, 0.0));
+	endTrace->SetHiddenInGame(true);
 }
 
 // Called when the game starts or when spawned
@@ -47,7 +60,16 @@ void ALidar::BeginPlay()
 	
 	// Set the starting rotation
 	startingRotation = lidarComponent->RelativeRotation;
-	startingRotation.Yaw -= (horizontalFOV / 2.0);
+	
+	// Just a sanity check....
+	if(scanStartAngle > scanEndAngle){
+		float temp = scanStartAngle;
+		scanStartAngle = scanEndAngle;
+		scanEndAngle = temp;
+	}
+	
+	startingRotation.Yaw = scanStartAngle;
+
 
 	// NOTE: This may no longer be needed, as it was only used for Printing/Spawning Particles.
 	// FVector startingLocation = lidarComponent->GetComponentLocation();
@@ -63,15 +85,15 @@ void ALidar::BeginPlay()
 
 	// Channels above the center
 	for (int i = 1; i <= numChannels / 2; i++) {
-		heightOffsets.Add(this->calculateHeight(i * channelAngle - _vertAngle + vertAngleOffset));
+		heightOffsets.Add(calculateHeight(i * channelAngle - _vertAngle + vertAngleOffset));
 	}
 
 	// Center channel
-	heightOffsets.Add(this->calculateHeight(_vertAngle * -1 + vertAngleOffset));
+	heightOffsets.Add(calculateHeight(_vertAngle * -1 + vertAngleOffset));
 
 	// Channels below the center
 	for (int i = 1; i <= numChannels / 2 - 1; i++) {
-		heightOffsets.Add(this->calculateHeight(i * channelAngle * -1 - _vertAngle + vertAngleOffset));
+		heightOffsets.Add(calculateHeight(i * channelAngle * -1 - _vertAngle + vertAngleOffset));
 	}
 }
 
@@ -87,35 +109,38 @@ void ALidar::doFullCast(TArray<float> &points) {
 	// Setup for our Ray Casts
 	points.Empty(); // Start by making sure the points array is empty to start. (It should be, but can't hurt)
 	TArray<AActor*> toIgnore; // Need an empty list of ignored actors to give the Line Trace algorithm
-	FRotator eachRot(0.0, 0.0, hAnglePerSample); // Constant rotator for rotating our LiDAR
+	FRotator eachRot(0.0, hAnglePerSample, 0.0); // Constant rotator for rotating our LiDAR
 
 	lidarComponent->AddLocalRotation(eachRot); // Do the first one manually
-	// NOTE: Added i to force terminating after 800 rotations for now. Otherwise, the loop runs infinitely. Need to find a better way to handle this.
-	for (int i = 0; lidarComponent->RelativeRotation.Yaw < horizontalFOV / 2.0 && i < 800; lidarComponent->AddLocalRotation(eachRot), i++) {
+	for (; lidarComponent->RelativeRotation.Yaw < scanEndAngle; lidarComponent->AddLocalRotation(eachRot)) {
 		// Make the Ray Casts
 		for (float offset : heightOffsets) {
 			FHitResult result; // The result of our Line Trace will be stored here
 			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
 			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
 			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
-				FVector localLoc = UKismetMathLibrary::InverseTransformLocation(lidarComponent->GetComponentTransform(), result.Location);
+				// Move the points returned from LineTrace to be in our frame
+				FTransform tempT = lidarComponent->GetAttachParent()->GetComponentTransform().Inverse();
+				FVector localLoc = tempT.TransformPosition(result.Location)/100;
+				// Flip vector about our X axis
+				localLoc = UKismetMathLibrary::RotateAngleAxis(localLoc, 180, FVector(1,0,0));
+
 				points.Add(localLoc.X);
 				points.Add(localLoc.Y);
-				points.Add(localLoc.Z);
+				points.Add(-localLoc.Z);
 				// NOTE: Particles and Printing used to be here, in case we want that again.
 			}
 		}
 	}
 
-	// A full sweek has been done
+	// A full sweep has been done
 	lidarComponent->SetRelativeRotation(startingRotation);
 }
 
-// NOTE: Could potentially save some memory making this static
-float ALidar::calculateHeight(float angle) {
-	// NOTE: Maybe use FMath? Don't know the performance difference, just going with what the original blueprint node used.
-	//       FMath uses Radians, not Degrees. I'm sure a function exists to do the conversion.
-	return UKismetMathLibrary::DegTan(angle) * distance * 100; // 100 was UU to Meters, see above for note.
+// Small performance boost in startup when inlined
+FORCEINLINE float ALidar::calculateHeight(float angle) {
+	// DegTan is inlined to FMath::Tan with a degrees to radians conversion
+	return UKismetMathLibrary::DegTan(angle) * distance * 100 ; // 100 was UU to Meters, see above for note.
 	// Multiplying by scale used to be part of the above equation, but it was removed for now while we figure out the cm -> m in Unreal debacle.
 }
 

@@ -22,17 +22,6 @@ AROS_actor::AROS_actor()
 
 }
 
-AROS_actor::~AROS_actor() {
-	if (TwistCallback != nullptr) {
-		delete TwistCallback;
-		TwistCallback = nullptr;
-	}
-	if (ImuCallback != nullptr) {
-		delete ImuCallback;
-		ImuCallback = nullptr;
-	}
-}
-
 // Called when the game starts or when spawned
 void AROS_actor::BeginPlay()
 {
@@ -56,12 +45,12 @@ void AROS_actor::simTime(bool useSimTime){
 void AROS_actor::twistMsgSub(FString TopicName){
 	
 	// Initialize a topic
-	UTopic *TwistTopic = NewObject<UTopic>(UTopic::StaticClass());
+	TwistTopic = NewObject<UTopic>(UTopic::StaticClass());
 	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
 	TwistTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("geometry_msgs/Twist"),1);
 	
 	// Create a std::function callback object
-	TwistCallback = new std::function<void(TSharedPtr<FROSBaseMsg>)>([&](TSharedPtr<FROSBaseMsg> msg) -> void
+	std::function<void(TSharedPtr<FROSBaseMsg>)> TwistCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
 	{
 		auto Concrete = StaticCastSharedPtr<ROSMessages::geometry_msgs::Twist>(msg);
 		if (Concrete.IsValid())
@@ -74,22 +63,22 @@ void AROS_actor::twistMsgSub(FString TopicName){
 			OnTwistMessage(linear, angular);
 		}
 		return;
-	});
+	};
 	
 	// Subscribe to the topic
-    TwistTopic->Subscribe(*TwistCallback);
+    TwistTopic->Subscribe(TwistCallback);
 }
 
 // Activate our String Subscriber Function
 void AROS_actor::imuMsgSub(FString TopicName){
 	
 	// Initialize a topic
-	UTopic *ImuTopic = NewObject<UTopic>(UTopic::StaticClass());
+	ImuTopic = NewObject<UTopic>(UTopic::StaticClass());
 	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
 	ImuTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("sensor_msgs/Imu"),1);
 	
 	// Create a std::function callback object
-	ImuCallback = new std::function<void(TSharedPtr<FROSBaseMsg>)>([&](TSharedPtr<FROSBaseMsg> msg) -> void
+	std::function<void(TSharedPtr<FROSBaseMsg>)> ImuCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
 	{
 		auto Concrete = StaticCastSharedPtr<ROSMessages::sensor_msgs::Imu>(msg);
 		if (Concrete.IsValid())
@@ -114,10 +103,10 @@ void AROS_actor::imuMsgSub(FString TopicName){
 	
 		}
 		return;
-	});
+	};
 	
 	// Subscribe to the topic
-    ImuTopic->Subscribe(*ImuCallback);
+    ImuTopic->Subscribe(ImuCallback);
 }
 
 
