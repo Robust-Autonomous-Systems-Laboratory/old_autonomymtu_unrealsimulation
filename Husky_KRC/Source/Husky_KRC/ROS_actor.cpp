@@ -193,7 +193,7 @@ void AROS_actor::gpsOdomMsg(const FVector &position, FString TopicName, FString 
 	
 	
 	// Set up the covariances	
-	double covariance[36] = {0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01};
+	double covariance[36] = {0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01};
 	poseWCov->covariance = TArray<double>(covariance, 36);
 	twistWCov->covariance = TArray<double>(covariance, 36);
 	
@@ -206,7 +206,7 @@ void AROS_actor::gpsOdomMsg(const FVector &position, FString TopicName, FString 
 }
 
 // Wheel odometry message function
-void AROS_actor::wheelOdomMsg(const FVector &position, FString TopicName, FString frame_id, int msgSeq)
+void AROS_actor::wheelOdomMsg(const FVector &position, const FQuat &orientation, const FVector &linearT, const FVector &angularT, FString TopicName, FString frame_id, int msgSeq)
 {
 
 	UTopic *odomTopic = NewObject<UTopic>(UTopic::StaticClass());
@@ -237,16 +237,20 @@ void AROS_actor::wheelOdomMsg(const FVector &position, FString TopicName, FStrin
 	TSharedPtr<ROSMessages::geometry_msgs::Point> point(new ROSMessages::geometry_msgs::Point());
 	TSharedPtr<ROSMessages::geometry_msgs::TwistWithCovariance> twistWCov(new ROSMessages::geometry_msgs::TwistWithCovariance());
 	
-	// May need to populate Twist instead of position since this will be wheel odom
+	// Populating our Pose portion of Odom
 	point->x = position.X;//x
 	point->y = position.Y;//y
 	point->z = position.Z;//z
 	pose->position = *point;
+	pose->orientation = ROSMessages::geometry_msgs::Quaternion(orientation);
 	poseWCov->pose = *pose;
 	
+	// Populating our Twist portion of Odom
+	twistWCov->twist.linear = ROSMessages::geometry_msgs::Vector3(linearT);
+	twistWCov->twist.angular = ROSMessages::geometry_msgs::Vector3(angularT);
 	
 	// Set up the covariances	
-	double covariance[36] = {0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01};
+	double covariance[36] = {0.001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03};
 	poseWCov->covariance = TArray<double>(covariance, 36);
 	twistWCov->covariance = TArray<double>(covariance, 36);
 	
@@ -255,7 +259,7 @@ void AROS_actor::wheelOdomMsg(const FVector &position, FString TopicName, FStrin
 	wheelOdomMessage->twist = *twistWCov;
 	
 
-	gpsTopic->Publish(wheelOdomMessage);
+	odomTopic->Publish(wheelOdomMessage);
 }
 
 

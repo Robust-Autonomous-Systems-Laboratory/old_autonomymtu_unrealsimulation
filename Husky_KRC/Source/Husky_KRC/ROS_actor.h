@@ -29,7 +29,7 @@ class HUSKY_KRC_API AROS_actor : public AActor
 	
 	// Wheel Odometry publisher
 	UFUNCTION(BlueprintCallable, Category="Wheel odom Publisher")	
-	virtual void wheelOdomMsg(const FVector &position, FString TopicName, FString frame_id, int msgSeq);
+	virtual void wheelOdomMsg(const FVector &position, const FQuat &orientation, const FVector &linearT, const FVector &angularT, FString TopicName, FString frame_id, int msgSeq);
 	
 	// IMU message publisher function
 	UFUNCTION(BlueprintCallable, Category="IMU msg Publisher")		
