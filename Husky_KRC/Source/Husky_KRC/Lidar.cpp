@@ -110,12 +110,12 @@ void ALidar::doFullCast(TArray<float> &points) {
 	points.Empty(); // Start by making sure the points array is empty to start. (It should be, but can't hurt)
 	TArray<AActor*> toIgnore; // Need an empty list of ignored actors to give the Line Trace algorithm
 	FRotator eachRot(0.0, hAnglePerSample, 0.0); // Constant rotator for rotating our LiDAR
+	FHitResult result; // The result of our Line Trace will be stored here
 
 	lidarComponent->AddLocalRotation(eachRot); // Do the first one manually
 	for (; lidarComponent->RelativeRotation.Yaw < scanEndAngle; lidarComponent->AddLocalRotation(eachRot)) {
 		// Make the Ray Casts
 		for (float offset : heightOffsets) {
-			FHitResult result; // The result of our Line Trace will be stored here
 			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
 			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
 			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons

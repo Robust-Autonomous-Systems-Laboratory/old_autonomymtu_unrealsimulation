@@ -43,6 +43,10 @@ class HUSKY_KRC_API AROS_actor : public AActor
 	UFUNCTION(BlueprintCallable, Category="Sim Time Setter")
 	virtual void simTime(bool useSimTime); 
 	
+	// Get ROS time
+	UFUNCTION(BlueprintCallable, Category="ROS time pub")
+	virtual void rosTimeOutput();
+	
 public:	
 	// Sets default values for this actor's properties
 	AROS_actor();

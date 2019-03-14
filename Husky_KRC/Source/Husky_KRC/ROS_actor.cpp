@@ -4,6 +4,7 @@
 #include "ROS_actor.h"
 
 #include "ROSTime.h"
+#include "Clock.h"
 #include "ROSIntegration/Classes/RI/Topic.h"
 #include "ROSIntegration/Classes/ROSIntegrationGameInstance.h"
 #include "ROSIntegration/Public/std_msgs/String.h"
@@ -33,6 +34,8 @@ void AROS_actor::BeginPlay()
 void AROS_actor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	// Publish ROS clock
+	//rosTimeOutput();
 	
 }
 	
@@ -40,6 +43,22 @@ void AROS_actor::Tick(float DeltaTime)
 void AROS_actor::simTime(bool useSimTime){ 
 	FROSTime::SetUseSimTime(useSimTime);
 }
+
+// Output the ROS time to game
+void AROS_actor::rosTimeOutput(){
+	FROSTime tempTime = FROSTime::Now();
+
+	UTopic *clockTopic = NewObject<UTopic>(UTopic::StaticClass());
+	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
+	//void Init(UROSIntegrationCore *Ric, FString Topic, FString MessageType, int32 QueueSize = 10);
+	clockTopic->Init(rosinst->ROSIntegrationCore, TEXT("/clock2"), TEXT("rosgraph_msgs/Clock"), 1);
+
+	// Create an instance of our gps Odom message
+	TSharedPtr<ROSMessages::rosgraph_msgs::Clock> clockMessage(new ROSMessages::rosgraph_msgs::Clock(FROSTime::Now()));
+
+	clockTopic->Publish(clockMessage);
+}
+
 		
 // Activate our String Subscriber Function
 void AROS_actor::twistMsgSub(FString TopicName){
@@ -47,7 +66,7 @@ void AROS_actor::twistMsgSub(FString TopicName){
 	// Initialize a topic
 	TwistTopic = NewObject<UTopic>(UTopic::StaticClass());
 	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
-	TwistTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("geometry_msgs/Twist"),1);
+	TwistTopic->Init(rosinst->ROSIntegrationCore, TopicName, TEXT("geometry_msgs/Twist"),5);
 	
 	// Create a std::function callback object
 	std::function<void(TSharedPtr<FROSBaseMsg>)> TwistCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
