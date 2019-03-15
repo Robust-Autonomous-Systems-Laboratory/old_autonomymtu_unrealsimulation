@@ -35,7 +35,7 @@ void AROS_actor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	// Publish ROS clock
-	//rosTimeOutput();
+	rosTimeOutput();
 	
 }
 	
@@ -51,8 +51,10 @@ void AROS_actor::rosTimeOutput(){
 	UTopic *clockTopic = NewObject<UTopic>(UTopic::StaticClass());
 	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
 	//void Init(UROSIntegrationCore *Ric, FString Topic, FString MessageType, int32 QueueSize = 10);
-	clockTopic->Init(rosinst->ROSIntegrationCore, TEXT("/clock2"), TEXT("rosgraph_msgs/Clock"), 1);
+	clockTopic->Init(rosinst->ROSIntegrationCore, TEXT("/clock"), TEXT("rosgraph_msgs/Clock"), 1);
 
+	//UE_LOG(LogROS, Warning, TEXT("Secs: %d nsecs: %d Game: %f"),FROSTime::Now()._Sec,FROSTime::Now()._NSec,GetGameInstance()->GetTimeSeconds(););
+	
 	// Create an instance of our gps Odom message
 	TSharedPtr<ROSMessages::rosgraph_msgs::Clock> clockMessage(new ROSMessages::rosgraph_msgs::Clock(FROSTime::Now()));
 
