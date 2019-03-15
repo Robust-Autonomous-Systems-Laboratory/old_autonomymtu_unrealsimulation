@@ -29,6 +29,8 @@ ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), d
 		cylinder->SetStaticMesh(cylinderMesh.Object);
 		// Turn off collision, otherwise the Husky becomes Airborne!
 		cylinder->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		cylinder->SetEnableGravity(false);
+		//cylinder->SetSimulatePhysics(false);
 		cylinder->SetCollisionResponseToChannel(ECollisionChannel::ECC_Visibility, ECollisionResponse::ECR_Ignore);
 		cylinder->SetCollisionResponseToChannel(ECollisionChannel::ECC_Camera, ECollisionResponse::ECR_Ignore);
 	}
