@@ -5,6 +5,7 @@
 // Standard Includes
 #include <algorithm>
 #include "CoreMinimal.h"
+#include <Engine/GameInstance.h>
 #include "GameFramework/Actor.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "ROSIntegration/Classes/RI/Topic.h"
@@ -15,37 +16,31 @@ class HUSKY_KRC_API AROS_actor : public AActor
 {
 	GENERATED_BODY()
 	
+	// Initialize everything, should probably just make the topic names be UPROPERTY's
+	
 	// pointCloud2 publisher. Data port expects vector in x,y,z order concatenated.
 	UFUNCTION(BlueprintCallable, Category="pointCloud2 Publisher")
-	virtual void pointCloud2Msg(const float &data, FString TopicName, FString frame_id, int cloudSize, int cloudSeq);
+	virtual void pointCloud2Msg(const float &data, FString frame_id, int cloudSize, int cloudSeq);
 	
 	// Activate our Twist Subscriber Function
 	UFUNCTION(BlueprintCallable, Category="Twist Subscriber")
-	virtual void twistMsgSub(FString TopicName);
+	virtual void twistMsgSub();
 
 	// GPS position publisher. X Y Z position in FVector
 	UFUNCTION(BlueprintCallable, Category="GPS position Publisher")	
-	virtual void gpsOdomMsg(const FVector &position, FString TopicName, FString frame_id, int msgSeq);
+	virtual void gpsOdomMsg(const FVector &position, FString frame_id, int msgSeq);
 	
-	// Wheel Odometry publisher
+	// Wheel Odometery publisher
 	UFUNCTION(BlueprintCallable, Category="Wheel odom Publisher")	
-	virtual void wheelOdomMsg(const FVector &position, const FQuat &orientation, const FVector &linearT, const FVector &angularT, FString TopicName, FString frame_id, int msgSeq);
+	virtual void wheelOdomMsg(const FVector &position, const FQuat &orientation, const FVector &linearT, const FVector &angularT, FString frame_id, int msgSeq);
 	
+	// Perfect Odometery publisher
+	UFUNCTION(BlueprintCallable, Category="Perfect odom Publisher")	
+	virtual void perfectOdomMsg(const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, FString frame_id, int msgSeq);
+
 	// IMU message publisher function
 	UFUNCTION(BlueprintCallable, Category="IMU msg Publisher")		
-	virtual void imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient,FString TopicName, FString frame_id, int msgSeq);
-		
-	// Activate our Imu Subscriber Function
-	UFUNCTION(BlueprintCallable, Category="Imu Subscriber")
-	virtual void imuMsgSub(FString TopicName);
-	
-	// Use simulation time?
-	UFUNCTION(BlueprintCallable, Category="Sim Time Setter")
-	virtual void simTime(bool useSimTime); 
-	
-	// Get ROS time
-	UFUNCTION(BlueprintCallable, Category="ROS time pub")
-	virtual void rosTimeOutput();
+	virtual void imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient, FString frame_id, int msgSeq);
 	
 public:	
 	// Sets default values for this actor's properties
@@ -53,6 +48,26 @@ public:
 	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
+	
+	// Twist Topic name
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="Twist Subscriber Topic")
+	FString twistSubTopicName;
+	
+	// IMU Topic name
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="IMU Publish Topic")
+	FString imuPubTopicName;
+	
+	// Point Cloud Publisher Name
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="Point Cloud Publish Topic")
+	FString ptcld2PubName;
+	
+	// GPS Odom Publisher Name
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="GPS odom Publish Topic")
+	FString gpsPubName;
+	
+	// Wheel Odom Publisher Name
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="Wheel odom Publish Topic")
+	FString wheelPubName;
 
 protected:
 	// Called when the game starts or when spawned
@@ -60,6 +75,8 @@ protected:
 	
 	UFUNCTION(BlueprintImplementableEvent, Category = Twister)
 	void OnTwistMessage(const FVector& linear, const FVector& angular);
+	
+	void OnWorldTickStart(ELevelTick TickType, float DeltaTime);
 
 private:	
 
@@ -71,4 +88,19 @@ private:
 
 	UPROPERTY()
 	UTopic* ImuTopic;
+	
+	UPROPERTY()
+	UTopic* ClockTopic;
+	
+	UPROPERTY()
+	UTopic *PtCld2Topic;
+	
+	UPROPERTY()
+	UTopic *GpsTopic;
+	
+	UPROPERTY()
+	UTopic *WheelOdomTopic;
+	
+	UPROPERTY()
+	UTopic *PerfectOdomTopic;
 };
