@@ -124,22 +124,20 @@ void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRot
 	TSharedPtr<ROSMessages::sensor_msgs::Imu> imuMessage(new ROSMessages::sensor_msgs::Imu());
 	
 	//-------------------Message header creation and population-----------//
-	
-	// Create a header instance
-	TSharedPtr<ROSMessages::std_msgs::Header> localHeader(new ROSMessages::std_msgs::Header((uint32)msgSeq, FROSTime::Now(), frame_id));
-	
-	// Header(uint32 seq, FROSTime time, FString frame_id)
-	imuMessage->header = *localHeader;
-	
-	// Create a pose instance
-	TSharedPtr<ROSMessages::geometry_msgs::Quaternion> qOrient(new ROSMessages::geometry_msgs::Quaternion(orient.Quaternion()));
-	TSharedPtr<ROSMessages::geometry_msgs::Vector3> angVel(new ROSMessages::geometry_msgs::Vector3(angular));
-	TSharedPtr<ROSMessages::geometry_msgs::Vector3> linAccel(new ROSMessages::geometry_msgs::Vector3(accel));
 
+	// Header(uint32 seq, FROSTime time, FString frame_id)
+	imuMessage->header = ROSMessages::std_msgs::Header((uint32)msgSeq, FROSTime::Now(), frame_id);
+	
+	// Orientation needs converted to ENU
+	float x = orient.Quaternion().Y;
+	float y = orient.Quaternion().X;
+	float z = -orient.Quaternion().Z;
+	float w = orient.Quaternion().W;
+		
 	// Populate the message
-	imuMessage->orientation = *qOrient;
-	imuMessage->angular_velocity = *angVel;
-	imuMessage->linear_acceleration = *linAccel;
+	imuMessage->orientation = ROSMessages::geometry_msgs::Quaternion(x,y,z,w);;
+	imuMessage->angular_velocity = ROSMessages::geometry_msgs::Vector3(angular);
+	imuMessage->linear_acceleration = ROSMessages::geometry_msgs::Vector3(accel);
 	
 	// Set up the covariances	
 	double covariance[9] = {0.01, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.01};
@@ -273,7 +271,14 @@ void AROS_actor::perfectOdomMsg(const FVector &position, const FRotator &orienta
 	point->y = position.Y;//y
 	point->z = position.Z;//z
 	pose->position = *point;
-	pose->orientation = ROSMessages::geometry_msgs::Quaternion(orientation.Quaternion());
+	
+	// Orientation needs converted to ENU
+	float x = orientation.Quaternion().Y;
+	float y = orientation.Quaternion().X;
+	float z = -orientation.Quaternion().Z;
+	float w = orientation.Quaternion().W;
+	
+	pose->orientation = ROSMessages::geometry_msgs::Quaternion(x,y,z,w);
 	poseWCov->pose = *pose;
 	
 	// Populating our Twist portion of Odom
@@ -283,7 +288,10 @@ void AROS_actor::perfectOdomMsg(const FVector &position, const FRotator &orienta
 	// Set up the covariances	
 	double covariance[36] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
 	poseWCov->covariance = TArray<double>(covariance, 36);
-	twistWCov->covariance = TArray<double>(covariance, 36);
+	
+	// Twist is not perfect yet due to game time etc. so we need to tweak the covariances
+	double TwCovariance[36] = {0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03};
+	twistWCov->covariance = TArray<double>(TwCovariance, 36);
 	
 	// Populate the Odom message
 	odomMessage->pose = *poseWCov;
