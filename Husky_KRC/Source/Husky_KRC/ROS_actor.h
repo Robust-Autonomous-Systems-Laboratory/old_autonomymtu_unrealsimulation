@@ -22,6 +22,10 @@ class HUSKY_KRC_API AROS_actor : public AActor
 	UFUNCTION(BlueprintCallable, Category="pointCloud2 Publisher")
 	virtual void pointCloud2Msg(const float &data, FString frame_id, int cloudSize, int cloudSeq);
 	
+	// Second pointCloud2 publisher. Data port expects vector in x,y,z order concatenated.
+	UFUNCTION(BlueprintCallable, Category="second pointCloud2 Publisher")	
+	virtual void pointCloud2MsgSecond(const float &data, FString frame_id, int cloudSize, int cloudSeq);
+	
 	// Activate our Twist Subscriber Function
 	UFUNCTION(BlueprintCallable, Category="Twist Subscriber")
 	virtual void twistMsgSub();
@@ -32,7 +36,7 @@ class HUSKY_KRC_API AROS_actor : public AActor
 	
 	// Wheel Odometery publisher
 	UFUNCTION(BlueprintCallable, Category="Wheel odom Publisher")	
-	virtual void wheelOdomMsg(const FVector &position, const FQuat &orientation, const FVector &linearT, const FVector &angularT, FString frame_id, int msgSeq);
+	virtual void wheelOdomMsg(const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, const float &dt, FVector &angularV, FVector &linearV, FString frame_id, int msgSeq);
 	
 	// Perfect Odometery publisher
 	UFUNCTION(BlueprintCallable, Category="Perfect odom Publisher")	
@@ -68,6 +72,10 @@ public:
 	// Wheel Odom Publisher Name
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="Wheel odom Publish Topic")
 	FString wheelPubName;
+	
+	// Perfect Point Cloud Publisher Name
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="Perfect Point Cloud Publish Topic")	
+	FString ptcld2SecondPubName;
 
 protected:
 	// Called when the game starts or when spawned
@@ -96,6 +104,9 @@ private:
 	UTopic *PtCld2Topic;
 	
 	UPROPERTY()
+	UTopic *PtCld2SecondTopic;
+	
+	UPROPERTY()
 	UTopic *GpsTopic;
 	
 	UPROPERTY()
@@ -103,4 +114,10 @@ private:
 	
 	UPROPERTY()
 	UTopic *PerfectOdomTopic;
+	
+	UPROPERTY()
+	FVector oldPosition;
+	
+	UPROPERTY()
+	FRotator oldOrientation;
 };
