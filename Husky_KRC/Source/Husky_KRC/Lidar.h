@@ -25,7 +25,7 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 	UFUNCTION(BlueprintCallable, Category="Lidar", DisplayName="Generate Full Point Cloud")
-	void doFullCast(TArray<float> &points);
+	void doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTransform worldToMapTF);
 
 	// Must be more than -180*
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", DisplayName="Start Angle of Scan From X axis")
