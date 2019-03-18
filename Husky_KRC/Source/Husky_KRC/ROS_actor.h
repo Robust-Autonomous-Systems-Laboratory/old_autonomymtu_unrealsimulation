@@ -36,7 +36,7 @@ class HUSKY_KRC_API AROS_actor : public AActor
 	
 	// Wheel Odometery publisher
 	UFUNCTION(BlueprintCallable, Category="Wheel odom Publisher")	
-	virtual void wheelOdomMsg(const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, const float &dt, FVector &angularV, FVector &linearV, FString frame_id, int msgSeq);
+	virtual void wheelOdomMsg(const float direction, const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, const float &dt, FVector &angularV, FVector &linearV, FString frame_id, int msgSeq);
 	
 	// Perfect Odometery publisher
 	UFUNCTION(BlueprintCallable, Category="Perfect odom Publisher")	

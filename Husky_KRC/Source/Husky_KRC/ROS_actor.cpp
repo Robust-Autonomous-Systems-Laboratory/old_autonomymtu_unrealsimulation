@@ -24,7 +24,7 @@ AROS_actor::AROS_actor() :
 imuPubTopicName(FString(TEXT("/imu/data"))),
 ptcld2PubName(FString(TEXT("/velodyne_points"))),
 ptcld2SecondPubName(FString(TEXT("/perfect/pointCloud"))),
-gpsPubName(FString(TEXT("/cmd_vel"))),
+gpsPubName(FString(TEXT("/odometry/gps"))),
 wheelPubName(FString(TEXT("/husky_velocity_controller/odom"))),
 twistSubTopicName(FString(TEXT("/cmd_vel"))),
 oldPosition(FVector(0,0,0)),
@@ -196,7 +196,7 @@ void AROS_actor::gpsOdomMsg(const FVector &position, FString frame_id, int msgSe
 }
 
 // Wheel odometry message function
-void AROS_actor::wheelOdomMsg(const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, const float &dt, FVector &angularV, FVector &linearV, FString frame_id, int msgSeq)
+void AROS_actor::wheelOdomMsg(const float direction, const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, const float &dt, FVector &angularV, FVector &linearV, FString frame_id, int msgSeq)
 {
 
 	// Create an instance of our wheel Odom message
@@ -242,7 +242,7 @@ void AROS_actor::wheelOdomMsg(const FVector &position, const FRotator &orientati
 	
 	// Output our linear and angular velocity
 	if(dt > 0){
-		linearV = FVector.Dist(position - oldPosition)/dt;
+		linearV = FVector(direction*FVector::Dist2D(position,oldPosition)/dt,0,0);
 		angularV = (orientation.Vector() - oldOrientation.Vector())/dt;
 	}
 	oldPosition = position;
