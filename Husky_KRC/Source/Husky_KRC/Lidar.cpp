@@ -124,20 +124,20 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
 			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
 				// Create a random noise vector to add to the points
-				std::random_device rd1{};
-				std::mt19937 genx{ rd1() };
-				std::normal_distribution<float> x{ 0.0f, noiseSTDDev };
-				std::random_device rd2{};
-				std::mt19937 geny{ rd2() };
-				std::normal_distribution<float> y{ 0.0f, noiseSTDDev };
-				std::random_device rd3{};
-				std::mt19937 genz{ rd3() };
-				std::normal_distribution<float> z{ 0.0f, noiseSTDDev };
+				// std::random_device rd1{};
+				// std::mt19937 genx{ rd1() };
+				// std::normal_distribution<float> x{ 0.0f, noiseSTDDev };
+				// std::random_device rd2{};
+				// std::mt19937 geny{ rd2() };
+				// std::normal_distribution<float> y{ 0.0f, noiseSTDDev };
+				// std::random_device rd3{};
+				// std::mt19937 genz{ rd3() };
+				// std::normal_distribution<float> z{ 0.0f, noiseSTDDev };
 				
 				// float x = FMath::RandRange((float)-1.0,(float)1.0)*noiseSTDDev;
 				// float y = FMath::RandRange((float)-1.0,(float)1.0)*noiseSTDDev;
 				// float z = FMath::RandRange((float)-1.0,(float)1.0)*noiseSTDDev;
-				FVector noise = FVector(x(genx),y(geny),z(genz));
+				FVector noise = FVector(0,0,0);//(x(genx),y(geny),z(genz));
 				
 				// Move the points returned from LineTrace to be in our LIDAR frame
 				FTransform tempT = lidarComponent->GetAttachParent()->GetComponentTransform().Inverse();

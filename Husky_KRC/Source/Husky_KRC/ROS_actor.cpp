@@ -134,6 +134,8 @@ void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRot
 	// Header(uint32 seq, FROSTime time, FString frame_id)
 	imuMessage->header = ROSMessages::std_msgs::Header((uint32)msgSeq, FROSTime::Now(), frame_id);
 	
+	FRotator test = FRotator(orient.Pitch, orient.Yaw,orient.Roll + 180);
+	
 	// Orientation needs converted to ENU
 	float x = orient.Quaternion().Y;
 	float y = orient.Quaternion().X;
@@ -141,9 +143,11 @@ void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRot
 	float w = orient.Quaternion().W;
 		
 	// Populate the message
-	imuMessage->orientation = ROSMessages::geometry_msgs::Quaternion(orient.Quaternion());;
+	imuMessage->orientation = ROSMessages::geometry_msgs::Quaternion(x,y,z,w);;
 	imuMessage->angular_velocity = ROSMessages::geometry_msgs::Vector3(angular);
 	imuMessage->linear_acceleration = ROSMessages::geometry_msgs::Vector3(accel);
+	
+	//UE_LOG(LogROS, Warning, TEXT("R: %f P: %f Y: %f"),orient.Roll, orient.Pitch, orient.Yaw);
 	
 	// Set up the covariances	
 	double covariance[9] = {0.01, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.01};
