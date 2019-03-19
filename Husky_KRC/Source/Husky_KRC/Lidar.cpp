@@ -7,10 +7,11 @@
 #include "Kismet/KismetMathLibrary.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include <random>
 
 
 // Sets default values
-ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), distance(30.0), numChannels(16), vertAngleOffset(0.0), hAnglePerSample(0.1)
+ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), distance(30.0), numChannels(16), vertAngleOffset(0.0), hAnglePerSample(0.1), noiseSTDDev(0.03)
 {
  	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = false;
@@ -122,11 +123,27 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
 			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
 			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
+				// Create a random noise vector to add to the points
+				std::random_device rd1{};
+				std::mt19937 genx{ rd1() };
+				std::normal_distribution<float> x{ 0.0f, noiseSTDDev };
+				std::random_device rd2{};
+				std::mt19937 geny{ rd2() };
+				std::normal_distribution<float> y{ 0.0f, noiseSTDDev };
+				std::random_device rd3{};
+				std::mt19937 genz{ rd3() };
+				std::normal_distribution<float> z{ 0.0f, noiseSTDDev };
+				
+				// float x = FMath::RandRange((float)-1.0,(float)1.0)*noiseSTDDev;
+				// float y = FMath::RandRange((float)-1.0,(float)1.0)*noiseSTDDev;
+				// float z = FMath::RandRange((float)-1.0,(float)1.0)*noiseSTDDev;
+				FVector noise = FVector(x(genx),y(geny),z(genz));
+				
 				// Move the points returned from LineTrace to be in our LIDAR frame
 				FTransform tempT = lidarComponent->GetAttachParent()->GetComponentTransform().Inverse();
 				FVector localLoc = tempT.TransformPosition(result.Location)/100;
 				// Flip vector about our X axis
-				localLoc = UKismetMathLibrary::RotateAngleAxis(localLoc, 180, FVector(1,0,0));
+				localLoc = UKismetMathLibrary::RotateAngleAxis(localLoc, 180, FVector(1,0,0)) + noise;
 
 				points.Add(localLoc.X);
 				points.Add(localLoc.Y);
@@ -134,8 +151,8 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 				
 				// Now output point cloud in the map frame to produce a perfect point cloud.
 				FVector idealPoints = worldToMapTF.TransformPosition(result.Location)/100;
-				idealPoints = UKismetMathLibrary::RotateAngleAxis(idealPoints, 180, FVector(1,0,0));
-				
+				idealPoints = UKismetMathLibrary::RotateAngleAxis(idealPoints, 180, FVector(1,0,0)) + noise;
+							
 				perfectPoints.Add(idealPoints.X);
 				perfectPoints.Add(idealPoints.Y);
 				perfectPoints.Add(-idealPoints.Z);

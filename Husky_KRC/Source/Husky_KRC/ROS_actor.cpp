@@ -244,6 +244,11 @@ void AROS_actor::wheelOdomMsg(const float direction, const FVector &position, co
 	if(dt > 0){
 		linearV = FVector(direction*FVector::Dist2D(position,oldPosition)/dt,0,0);
 		angularV = (orientation.Vector() - oldOrientation.Vector())/dt;
+		// Flip angularV to ENU convection
+		float x = angularV.Y;
+		float y = angularV.X;
+		float z = -angularV.Z;
+		angularV = FVector(x,y,z);
 	}
 	oldPosition = position;
 	oldOrientation = orientation;

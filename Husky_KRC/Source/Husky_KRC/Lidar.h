@@ -49,6 +49,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", DisplayName="Horizontal Angle per Sample")
 	float hAnglePerSample;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", DisplayName="Standard deviation of noise per Sample")
+	float noiseSTDDev;
+	
 private:
 	// Calculates the height of the given
 	float calculateHeight(float angle);
