@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <random>
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Components/ArrowComponent.h"
@@ -65,4 +66,13 @@ private:
 	// Local variables
 	FRotator startingRotation;
 	TArray<float> heightOffsets;
+
+	// Random stuff for noise
+	// NOTE: This random_device just used to seed the engines, so we may get away with just one here.
+	// ALSO: Under some C++11 implementations, multiple random_device objects may just point to the same thing anyway.
+	std::random_device rd;
+	std::mt19937 genx, geny, genz;
+	// The distribution just defines how the numbers should be distributed. It's the generators that actually get the numbers.
+	// Therefore, we should be able to get away with one distribution type here, as they all use the same type.
+	std::normal_distribution<float> noiseDist;
 };

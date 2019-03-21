@@ -7,7 +7,6 @@
 #include "Kismet/KismetMathLibrary.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include <random>
 
 
 // Sets default values
@@ -54,6 +53,12 @@ ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), d
 	endTrace->SetupAttachment(lidarComponent);
 	endTrace->SetRelativeLocation(FVector(55.0, 0.0, 0.0));
 	endTrace->SetHiddenInGame(true);
+
+	// Random stuff for noise
+	genx = std::mt19937(rd());
+	geny = std::mt19937(rd());
+	genz = std::mt19937(rd());
+	noiseDist = std::normal_distribution<float>(0.0f, noiseSTDDev);
 }
 
 // Called when the game starts or when spawned
@@ -123,21 +128,12 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
 			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
 			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
-				// Create a random noise vector to add to the points
-				// std::random_device rd1{};
-				// std::mt19937 genx{ rd1() };
-				// std::normal_distribution<float> x{ 0.0f, noiseSTDDev };
-				// std::random_device rd2{};
-				// std::mt19937 geny{ rd2() };
-				// std::normal_distribution<float> y{ 0.0f, noiseSTDDev };
-				// std::random_device rd3{};
-				// std::mt19937 genz{ rd3() };
-				// std::normal_distribution<float> z{ 0.0f, noiseSTDDev };
 				
+				// TODO: May not need anymore
 				// float x = FMath::RandRange((float)-1.0,(float)1.0)*noiseSTDDev;
 				// float y = FMath::RandRange((float)-1.0,(float)1.0)*noiseSTDDev;
 				// float z = FMath::RandRange((float)-1.0,(float)1.0)*noiseSTDDev;
-				FVector noise = FVector(0,0,0);//(x(genx),y(geny),z(genz));
+				FVector noise = FVector(noiseDist(genx), noiseDist(geny), noiseDist(genz));
 				
 				// Move the points returned from LineTrace to be in our LIDAR frame
 				FTransform tempT = lidarComponent->GetAttachParent()->GetComponentTransform().Inverse();
