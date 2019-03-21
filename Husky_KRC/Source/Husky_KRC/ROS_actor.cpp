@@ -134,8 +134,6 @@ void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRot
 	// Header(uint32 seq, FROSTime time, FString frame_id)
 	imuMessage->header = ROSMessages::std_msgs::Header((uint32)msgSeq, FROSTime::Now(), frame_id);
 	
-	FRotator test = FRotator(orient.Pitch, orient.Yaw,orient.Roll + 180);
-	
 	// Orientation needs converted to ENU
 	float x = orient.Quaternion().Y;
 	float y = orient.Quaternion().X;
@@ -150,7 +148,7 @@ void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRot
 	//UE_LOG(LogROS, Warning, TEXT("R: %f P: %f Y: %f"),orient.Roll, orient.Pitch, orient.Yaw);
 	
 	// Set up the covariances	
-	double covariance[9] = {0.01, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.01};
+	double covariance[9] = {0.03, 0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.03};
 	imuMessage->orientation_covariance = TArray<double>(covariance, 9);
 	imuMessage->angular_velocity_covariance = TArray<double>(covariance, 9);
 	imuMessage->linear_acceleration_covariance = TArray<double>(covariance, 9);
@@ -236,7 +234,7 @@ void AROS_actor::wheelOdomMsg(const float direction, const FVector &position, co
 	twistWCov->twist.angular = ROSMessages::geometry_msgs::Vector3(angularT);
 	
 	// Set up the covariances	
-	double covariance[36] = {0.001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03};
+	double covariance[36] = {0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03};
 	poseWCov->covariance = TArray<double>(covariance, 36);
 	twistWCov->covariance = TArray<double>(covariance, 36);
 	
