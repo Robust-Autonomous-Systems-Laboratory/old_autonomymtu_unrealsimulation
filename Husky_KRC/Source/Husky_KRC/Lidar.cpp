@@ -54,11 +54,10 @@ ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), d
 	endTrace->SetRelativeLocation(FVector(55.0, 0.0, 0.0));
 	endTrace->SetHiddenInGame(true);
 
-	// Random stuff for noise
-	genx = std::mt19937(rd());
-	geny = std::mt19937(rd());
-	genz = std::mt19937(rd());
-	noiseDist = std::normal_distribution<float>(0.0f, noiseSTDDev);
+	// RNGs for noise generation
+	genx = std::ranlux24(rd());
+	geny = std::ranlux24(rd());
+	genz = std::ranlux24(rd());
 }
 
 // Called when the game starts or when spawned
@@ -103,7 +102,22 @@ void ALidar::BeginPlay()
 	for (int i = 1; i <= numChannels / 2 - 1; i++) {
 		heightOffsets.Add(calculateHeight(i * channelAngle * -1 - _vertAngle + vertAngleOffset));
 	}
+
+	// Distribution for noise
+	// Placed here so we can get the value from the editor, if it differs from the default
+	noiseDist = std::normal_distribution<float>(0.0f, noiseSTDDev);
 }
+
+// We only need this function if we are in the editor
+#if WITH_EDITOR
+// Make sure we reset the distribution if we change the stddev
+void ALidar::PostEditChangeProperty(struct FPropertyChangedEvent &Event) {
+	if (Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(ALidar, noiseSTDDev)) {
+		noiseDist = std::normal_distribution<float>(0.0f, noiseSTDDev);
+	}
+	Super::PostEditChangeProperty(Event);
+}
+#endif
 
 // Called every frame
 void ALidar::Tick(float DeltaTime)
@@ -128,11 +142,6 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
 			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
 			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
-				
-				// TODO: May not need anymore
-				// float x = FMath::RandRange((float)-1.0,(float)1.0)*noiseSTDDev;
-				// float y = FMath::RandRange((float)-1.0,(float)1.0)*noiseSTDDev;
-				// float z = FMath::RandRange((float)-1.0,(float)1.0)*noiseSTDDev;
 				FVector noise = FVector(noiseDist(genx), noiseDist(geny), noiseDist(genz));
 				
 				// Move the points returned from LineTrace to be in our LIDAR frame

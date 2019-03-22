@@ -21,6 +21,9 @@ protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 
+	// Called when a UPROPERTY is changed in the editor
+	virtual void PostEditChangeProperty(struct FPropertyChangedEvent &Event) override;
+
 public:	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
@@ -68,10 +71,13 @@ private:
 	TArray<float> heightOffsets;
 
 	// Random stuff for noise
-	// NOTE: This random_device just used to seed the engines, so we may get away with just one here.
-	// ALSO: Under some C++11 implementations, multiple random_device objects may just point to the same thing anyway.
+	// This random_device just used to seed the engines, so we may get away with just one here.
+	// Also, under some C++11 implementations, multiple random_device objects may just point to the same thing anyway.
 	std::random_device rd;
-	std::mt19937 genx, geny, genz;
+	// mt19937 is slow and has a large memory footprint, but gives us the most "random" numbers
+	// minstd_rand is fast and has a very small memory footprint, but is slightly less "random"
+	// ranlux24 is fast and has a moderate memory footprint, and is in-between the last two engines
+	std::ranlux24 genx, geny, genz;
 	// The distribution just defines how the numbers should be distributed. It's the generators that actually get the numbers.
 	// Therefore, we should be able to get away with one distribution type here, as they all use the same type.
 	std::normal_distribution<float> noiseDist;
