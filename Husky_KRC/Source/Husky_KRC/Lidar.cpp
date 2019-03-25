@@ -17,12 +17,12 @@ ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), d
 	// NOTE: Changed the above to false as we are now manually calling the Ray Cast method. Might want to turn this back on later.
 
 	// Creates parent LiDAR component
-	lidarComponent = CreateDefaultSubobject<USceneComponent>(TEXT("LiDAR"));
-	lidarComponent->SetupAttachment(RootComponent);
+	USceneComponent* lidarComponent = CreateDefaultSubobject<USceneComponent>(TEXT("LiDAR"));
+	RootComponent = lidarComponent;
 
 	// Creates the cylinder of the actual LiDAR sensors
 	UStaticMeshComponent* cylinder = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Cylinder"));
-    cylinder->SetupAttachment(lidarComponent);
+    cylinder->SetupAttachment(RootComponent);
 	// Setup Static Mesh
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> cylinderMesh(TEXT("StaticMesh'/Engine/BasicShapes/Cylinder.Cylinder'"));
 	if (cylinderMesh.Succeeded()) {
@@ -44,13 +44,13 @@ ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), d
 
 	// Creates the start trace arrow
 	startTrace = CreateDefaultSubobject<UArrowComponent>(TEXT("Start Trace Location"));
-	startTrace->SetupAttachment(lidarComponent);
+	startTrace->SetupAttachment(RootComponent);
 	startTrace->SetRelativeLocation(FVector(55.0, 0.0, 0.0));
 	startTrace->SetHiddenInGame(true);
 
 	// Creates the end trace arrow
 	endTrace = CreateDefaultSubobject<UArrowComponent>(TEXT("End Trace Location"));
-	endTrace->SetupAttachment(lidarComponent);
+	endTrace->SetupAttachment(RootComponent);
 	endTrace->SetRelativeLocation(FVector(55.0, 0.0, 0.0));
 	endTrace->SetHiddenInGame(true);
 
@@ -66,7 +66,7 @@ void ALidar::BeginPlay()
 	Super::BeginPlay();
 	
 	// Set the starting rotation
-	startingRotation = lidarComponent->RelativeRotation;
+	startingRotation = RootComponent->RelativeRotation;
 	
 	// Just a sanity check....
 	if(scanStartAngle > scanEndAngle){
@@ -117,7 +117,7 @@ void ALidar::PostEditChangeProperty(struct FPropertyChangedEvent &Event) {
 	}
 	Super::PostEditChangeProperty(Event);
 }
-#endif
+#endif // WITH_EDITOR
 
 // Called every frame
 void ALidar::Tick(float DeltaTime)
@@ -131,12 +131,13 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 	// Setup for our Ray Casts
 	points.Empty(); // Start by making sure the points array is empty to start. (It should be, but can't hurt)
 	perfectPoints.Empty();
-	TArray<AActor*> toIgnore; // Need an empty list of ignored actors to give the Line Trace algorithm
+	static TArray<AActor*> toIgnore; // Need an empty list of ignored actors to give the Line Trace algorithm
 	FRotator eachRot(0.0, hAnglePerSample, 0.0); // Constant rotator for rotating our LiDAR
 	FHitResult result; // The result of our Line Trace will be stored here
+	static FVector forwardNormal = FVector::ForwardVector.GetSafeNormal();
 
-	lidarComponent->AddLocalRotation(eachRot); // Do the first one manually
-	for (; lidarComponent->RelativeRotation.Yaw < scanEndAngle; lidarComponent->AddLocalRotation(eachRot)) {
+	RootComponent->AddLocalRotation(eachRot); // Do the first one manually
+	for (; RootComponent->RelativeRotation.Yaw < scanEndAngle; RootComponent->AddLocalRotation(eachRot)) {
 		// Make the Ray Casts
 		for (float offset : heightOffsets) {
 			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
@@ -145,10 +146,11 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 				FVector noise = FVector(noiseDist(genx), noiseDist(geny), noiseDist(genz));
 				
 				// Move the points returned from LineTrace to be in our LIDAR frame
-				FTransform tempT = lidarComponent->GetAttachParent()->GetComponentTransform().Inverse();
+				FTransform tempT = RootComponent->GetComponentTransform().Inverse();
 				FVector localLoc = tempT.TransformPosition(result.Location)/100;
 				// Flip vector about our X axis
-				localLoc = UKismetMathLibrary::RotateAngleAxis(localLoc, 180, FVector(1,0,0)) + noise;
+				// ForwardVector = (1,0,0). Using this one to save memory.
+				localLoc = localLoc.RotateAngleAxis(180.0f, forwardNormal) + noise;
 
 				points.Add(localLoc.X);
 				points.Add(localLoc.Y);
@@ -156,8 +158,8 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 				
 				// Now output point cloud in the map frame to produce a perfect point cloud.
 				FVector idealPoints = worldToMapTF.TransformPosition(result.Location)/100;
-				idealPoints = UKismetMathLibrary::RotateAngleAxis(idealPoints, 180, FVector(1,0,0)) + noise;
-							
+				idealPoints = idealPoints.RotateAngleAxis(180.0f, forwardNormal) + noise;
+				
 				perfectPoints.Add(idealPoints.X);
 				perfectPoints.Add(idealPoints.Y);
 				perfectPoints.Add(-idealPoints.Z);
@@ -168,7 +170,7 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 	}
 
 	// A full sweep has been done
-	lidarComponent->SetRelativeRotation(startingRotation);
+	RootComponent->SetRelativeRotation(startingRotation);
 }
 
 // Small performance boost in startup when inlined

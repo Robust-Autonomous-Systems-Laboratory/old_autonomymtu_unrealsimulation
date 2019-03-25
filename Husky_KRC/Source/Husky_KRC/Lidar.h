@@ -62,7 +62,6 @@ private:
 	float calculateHeight(float angle);
 
 	// Components
-	USceneComponent* lidarComponent;
 	UArrowComponent* startTrace;
 	UArrowComponent* endTrace;
 
