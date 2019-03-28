@@ -7,6 +7,8 @@
 #include "Kismet/KismetMathLibrary.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "EngineUtils.h"
+#include "Engine/StaticMeshActor.h"
 
 
 // Sets default values
@@ -45,13 +47,13 @@ ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), d
 	// Creates the start trace arrow
 	startTrace = CreateDefaultSubobject<UArrowComponent>(TEXT("Start Trace Location"));
 	startTrace->SetupAttachment(RootComponent);
-	startTrace->SetRelativeLocation(FVector(55.0, 0.0, 0.0));
+	startTrace->SetRelativeLocation(FVector(0.0, 0.0, 0.0));
 	startTrace->SetHiddenInGame(true);
 
 	// Creates the end trace arrow
 	endTrace = CreateDefaultSubobject<UArrowComponent>(TEXT("End Trace Location"));
 	endTrace->SetupAttachment(RootComponent);
-	endTrace->SetRelativeLocation(FVector(55.0, 0.0, 0.0));
+	endTrace->SetRelativeLocation(FVector(0.0, 0.0, 0.0));
 	endTrace->SetHiddenInGame(true);
 
 	// RNGs for noise generation
@@ -106,6 +108,10 @@ void ALidar::BeginPlay()
 	// Distribution for noise
 	// Placed here so we can get the value from the editor, if it differs from the default
 	noiseDist = std::normal_distribution<float>(0.0f, noiseSTDDev);
+
+	// Add the parent of the LIDAR to the ignore list so the Line Traces ignore this actor
+	toIgnore.Add(RootComponent->GetAttachParent()->GetOwner());
+
 }
 
 // We only need this function if we are in the editor
@@ -131,7 +137,6 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 	// Setup for our Ray Casts
 	points.Empty(); // Start by making sure the points array is empty to start. (It should be, but can't hurt)
 	perfectPoints.Empty();
-	static TArray<AActor*> toIgnore; // Need an empty list of ignored actors to give the Line Trace algorithm
 	FRotator eachRot(0.0, hAnglePerSample, 0.0); // Constant rotator for rotating our LiDAR
 	FHitResult result; // The result of our Line Trace will be stored here
 	static FVector forwardNormal = FVector::ForwardVector.GetSafeNormal();
@@ -146,7 +151,7 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 				FVector noise = FVector(noiseDist(genx), noiseDist(geny), noiseDist(genz));
 				
 				// Move the points returned from LineTrace to be in our LIDAR frame
-				FTransform tempT = RootComponent->GetComponentTransform().Inverse();
+				FTransform tempT = RootComponent->GetAttachParent()->GetComponentTransform().Inverse();
 				FVector localLoc = tempT.TransformPosition(result.Location)/100;
 				// Flip vector about our X axis
 				// ForwardVector = (1,0,0). Using this one to save memory.

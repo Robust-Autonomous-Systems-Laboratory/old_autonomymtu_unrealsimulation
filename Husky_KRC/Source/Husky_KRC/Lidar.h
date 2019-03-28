@@ -80,4 +80,6 @@ private:
 	// The distribution just defines how the numbers should be distributed. It's the generators that actually get the numbers.
 	// Therefore, we should be able to get away with one distribution type here, as they all use the same type.
 	std::normal_distribution<float> noiseDist;
+	// Need an empty list of ignored actors to give the Line Trace algorithm	
+	TArray<AActor*> toIgnore; 
 };
