@@ -146,9 +146,9 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 		// Make the Ray Casts
 		for (float offset : heightOffsets) {
 			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
-			UKismetSystemLibrary::LineTraceSingle(GetWorld(), startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
+			UKismetSystemLibrary::LineTraceSingle(this, startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
 			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
-				FVector noise = FVector(noiseDist(genx), noiseDist(geny), noiseDist(genz));
+				FVector noise(noiseDist(genx), noiseDist(geny), noiseDist(genz));
 				
 				// Move the points returned from LineTrace to be in our LIDAR frame
 				FTransform tempT = RootComponent->GetAttachParent()->GetComponentTransform().Inverse();
