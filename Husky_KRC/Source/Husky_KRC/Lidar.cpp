@@ -133,7 +133,7 @@ void ALidar::Tick(float DeltaTime)
 	// NOTE: Might want to call doFullCast here later. For now, it will be called manually
 }
 
-void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTransform worldToMapTF) {
+void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTransform worldToMapTF,FTransform &mapToCurrentTF) {
 	// Setup for our Ray Casts
 	points.Empty(); // Start by making sure the points array is empty to start. (It should be, but can't hurt)
 	perfectPoints.Empty();
@@ -141,6 +141,10 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 	FHitResult result; // The result of our Line Trace will be stored here
 	static FVector forwardNormal = FVector::ForwardVector.GetSafeNormal();
 
+	// Move the points returned from LineTrace to be in our LIDAR frame
+	FTransform tempT = RootComponent->GetAttachParent()->GetAttachParent()->GetComponentTransform();
+	mapToCurrentTF = UKismetMathLibrary::ComposeTransforms(RootComponent->GetAttachParent()->GetAttachParent()->GetComponentTransform(),worldToMapTF);
+	
 	RootComponent->AddLocalRotation(eachRot); // Do the first one manually
 	for (; RootComponent->RelativeRotation.Yaw < scanEndAngle; RootComponent->AddLocalRotation(eachRot)) {
 		// Make the Ray Casts
@@ -150,11 +154,7 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
 				FVector noise(noiseDist(genx), noiseDist(geny), noiseDist(genz));
 				
-				// Move the points returned from LineTrace to be in our LIDAR frame
-				FTransform tempT = RootComponent->GetAttachParent()->GetComponentTransform().Inverse();
-				FVector localLoc = tempT.TransformPosition(result.Location)/100;
-				// Flip vector about our X axis
-				// ForwardVector = (1,0,0). Using this one to save memory.
+				FVector localLoc = tempT.InverseTransformPosition(result.Location)/100;
 				localLoc = localLoc.RotateAngleAxis(180.0f, forwardNormal) + noise;
 
 				points.Add(localLoc.X);
