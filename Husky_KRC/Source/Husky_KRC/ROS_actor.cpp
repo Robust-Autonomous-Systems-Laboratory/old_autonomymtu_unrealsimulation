@@ -14,6 +14,7 @@
 #include "ROSIntegration/Public/geometry_msgs/Vector3.h"
 #include "ROSIntegration/Public/nav_msgs/Odometry.h"
 #include "ROSIntegration/Public/sensor_msgs/Imu.h"
+#include "ROSIntegration/Public/tf2_msgs/TFMessage.h"
 
 
 
@@ -27,6 +28,7 @@ ptcld2SecondPubName(FString(TEXT("/perfect/pointCloud"))),
 gpsPubName(FString(TEXT("/odometry/gps"))),
 wheelPubName(FString(TEXT("/husky_velocity_controller/odom"))),
 twistSubTopicName(FString(TEXT("/cmd_vel"))),
+tf2PubTopicName("/tf"),
 oldPosition(FVector(0,0,0)),
 oldOrientation(FRotator(0,0,0))
 
@@ -53,6 +55,7 @@ void AROS_actor::BeginPlay()
 	PtCld2Topic = NewObject<UTopic>(UTopic::StaticClass());
 	PtCld2SecondTopic = NewObject<UTopic>(UTopic::StaticClass());
 	ImuTopic = NewObject<UTopic>(UTopic::StaticClass());
+	Tf2Topic = NewObject<UTopic>(UTopic::StaticClass());
 	GpsTopic = NewObject<UTopic>(UTopic::StaticClass());
 	WheelOdomTopic = NewObject<UTopic>(UTopic::StaticClass());
 	PerfectOdomTopic = NewObject<UTopic>(UTopic::StaticClass());
@@ -62,6 +65,7 @@ void AROS_actor::BeginPlay()
 	PtCld2Topic->Init(rosinst->ROSIntegrationCore, ptcld2PubName, TEXT("sensor_msgs/PointCloud2"), 1);
 	PtCld2SecondTopic->Init(rosinst->ROSIntegrationCore, ptcld2SecondPubName, TEXT("sensor_msgs/PointCloud2"), 1);
 	ImuTopic->Init(rosinst->ROSIntegrationCore, imuPubTopicName, TEXT("sensor_msgs/Imu"), 1);
+	Tf2Topic->Init(rosinst->ROSIntegrationCore, tf2PubTopicName, TEXT("tf2_msgs/TFMessage"), 1);
 	GpsTopic->Init(rosinst->ROSIntegrationCore, gpsPubName, TEXT("nav_msgs/Odometry"), 1);
 	WheelOdomTopic->Init(rosinst->ROSIntegrationCore, wheelPubName, TEXT("nav_msgs/Odometry"), 1);
 	PerfectOdomTopic->Init(rosinst->ROSIntegrationCore, TEXT("/perfect/odom"), TEXT("nav_msgs/Odometry"), 1);
@@ -71,6 +75,7 @@ void AROS_actor::BeginPlay()
 	PtCld2Topic->Advertise();
 	PtCld2SecondTopic->Advertise();
 	ImuTopic->Advertise();
+	Tf2Topic->Advertise();
 	GpsTopic->Advertise();
 	WheelOdomTopic->Advertise();
 	PerfectOdomTopic->Advertise();
@@ -109,7 +114,6 @@ void AROS_actor::twistMsgSub(){
 		auto Concrete = StaticCastSharedPtr<ROSMessages::geometry_msgs::Twist>(msg);
 		if (Concrete.IsValid())
 		{
-			//UE_LOG(LogROS, Warning, TEXT("This is a workin'"));
 			//Unload the data
 			FVector linear = FVector((*Concrete).linear.x,(*Concrete).linear.y,(*Concrete).linear.z);
 			FVector angular = FVector((*Concrete).angular.x,(*Concrete).angular.y,(*Concrete).angular.z);
@@ -123,10 +127,36 @@ void AROS_actor::twistMsgSub(){
     TwistTopic->Subscribe(TwistCallback);
 }
 
+// TF2 message Publisher
+void AROS_actor::tf2Msg(FTransform ptCldTransform, FString frame_id, int msgSeq)
+{
+	// Create an instance of our TF2 message
+	TSharedPtr<ROSMessages::tf2_msgs::TFMessage> tf2Message(new ROSMessages::tf2_msgs::TFMessage());
+	TSharedPtr<ROSMessages::geometry_msgs::TransformStamped> tf2StampMessage(new ROSMessages::geometry_msgs::TransformStamped());
+	
+	//-------------------Message header creation and population-----------//
+	UTopic *TfTopic = NewObject<UTopic>(UTopic::StaticClass());
+	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
+	TfTopic->Init(rosinst->ROSIntegrationCore, TEXT("Junk"), TEXT("geometry_msgs/TransformStamped"), 1);
+	
+	// Header(uint32 seq, FROSTime time, FString frame_id)
+	tf2StampMessage->header = ROSMessages::std_msgs::Header((uint32)msgSeq, FROSTime::Now(), frame_id);
+	tf2StampMessage->child_frame_id = FString("perfectPointCloudTransform");
+	static FVector forwardNormal = FVector::ForwardVector.GetSafeNormal();
+	FVector tf = ptCldTransform.GetTranslation().RotateAngleAxis(180.0f, forwardNormal)/100;
+	tf2StampMessage->transform.translation = ROSMessages::geometry_msgs::Vector3(tf.X,tf.Y,-tf.Z);
+	tf2StampMessage->transform.rotation = ROSMessages::geometry_msgs::Quaternion(ptCldTransform.GetRotation());
+	
+    tf2Message->transforms.Add(*tf2StampMessage);
+	
+	Tf2Topic->Publish(tf2Message);
+	
+}
+
 // IMU message function
 void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient, FString frame_id, int msgSeq)
 {
-	// Create an instance of our gps Odom message
+	// Create an instance of our Imu message
 	TSharedPtr<ROSMessages::sensor_msgs::Imu> imuMessage(new ROSMessages::sensor_msgs::Imu());
 	
 	//-------------------Message header creation and population-----------//
@@ -141,7 +171,7 @@ void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRot
 	float w = orient.Quaternion().W;
 		
 	// Populate the message
-	imuMessage->orientation = ROSMessages::geometry_msgs::Quaternion(x,y,z,w);;
+	imuMessage->orientation = ROSMessages::geometry_msgs::Quaternion(x,y,z,w);
 	imuMessage->angular_velocity = ROSMessages::geometry_msgs::Vector3(angular);
 	imuMessage->linear_acceleration = ROSMessages::geometry_msgs::Vector3(accel);
 	
@@ -255,7 +285,6 @@ void AROS_actor::wheelOdomMsg(const float direction, const FVector &position, co
 	oldPosition = position;
 	oldOrientation = orientation;
 	
-
 	WheelOdomTopic->Publish(wheelOdomMessage);
 }
 

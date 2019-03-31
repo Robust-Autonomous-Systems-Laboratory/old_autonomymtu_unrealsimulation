@@ -29,6 +29,9 @@ class HUSKY_KRC_API AROS_actor : public AActor
 	// Activate our Twist Subscriber Function
 	UFUNCTION(BlueprintCallable, Category="Twist Subscriber")
 	virtual void twistMsgSub();
+	
+	UFUNCTION(BlueprintCallable, Category="TF2 Publisher")
+	virtual void tf2Msg(FTransform ptCldTransform, FString frame_id, int msgSeq);
 
 	// GPS position publisher. X Y Z position in FVector
 	UFUNCTION(BlueprintCallable, Category="GPS position Publisher")	
@@ -60,6 +63,10 @@ public:
 	// IMU Topic name
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="IMU Publish Topic")
 	FString imuPubTopicName;
+	
+	// TF Topic name
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="TF Publish Topic")
+	FString tf2PubTopicName;
 	
 	// Point Cloud Publisher Name
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="Point Cloud Publish Topic")
@@ -96,6 +103,9 @@ private:
 
 	UPROPERTY()
 	UTopic* ImuTopic;
+	
+	UPROPERTY()
+	UTopic* Tf2Topic;
 	
 	UPROPERTY()
 	UTopic* ClockTopic;
