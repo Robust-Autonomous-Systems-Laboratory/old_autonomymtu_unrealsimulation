@@ -143,7 +143,12 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 
 	// Move the points returned from LineTrace to be in our LIDAR frame
 	FTransform tempT = RootComponent->GetAttachParent()->GetAttachParent()->GetComponentTransform();
-	mapToCurrentTF = UKismetMathLibrary::ComposeTransforms(RootComponent->GetAttachParent()->GetAttachParent()->GetComponentTransform(),worldToMapTF);
+	FTransform baseLinkTf = RootComponent->GetAttachParent()->GetAttachParent()->GetAttachParent()->GetComponentTransform();
+
+	//x has the wrong sign.... Need to rotate about x by 180*
+	//Try adding 180* rotation and negative z...
+	mapToCurrentTF = UKismetMathLibrary::ComposeTransforms(tempT,worldToMapTF);
+	//UE_LOG(LogTemp, Warning, TEXT("Name: %s"),*RootComponent->GetAttachParent()->GetAttachParent()->GetAttachParent()->GetName());
 	
 	RootComponent->AddLocalRotation(eachRot); // Do the first one manually
 	for (; RootComponent->RelativeRotation.Yaw < scanEndAngle; RootComponent->AddLocalRotation(eachRot)) {

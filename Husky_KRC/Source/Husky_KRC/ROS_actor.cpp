@@ -145,7 +145,9 @@ void AROS_actor::tf2Msg(FTransform ptCldTransform, FString frame_id, int msgSeq)
 	static FVector forwardNormal = FVector::ForwardVector.GetSafeNormal();
 	FVector tf = ptCldTransform.GetTranslation().RotateAngleAxis(180.0f, forwardNormal)/100;
 	tf2StampMessage->transform.translation = ROSMessages::geometry_msgs::Vector3(tf.X,tf.Y,-tf.Z);
-	tf2StampMessage->transform.rotation = ROSMessages::geometry_msgs::Quaternion(ptCldTransform.GetRotation());
+	// Flip rotation to ENU
+	FQuat temp = FQuat(ptCldTransform.GetRotation().Y,ptCldTransform.GetRotation().X,-ptCldTransform.GetRotation().Z,ptCldTransform.GetRotation().W);
+	tf2StampMessage->transform.rotation = ROSMessages::geometry_msgs::Quaternion(temp);
 	
     tf2Message->transforms.Add(*tf2StampMessage);
 	
