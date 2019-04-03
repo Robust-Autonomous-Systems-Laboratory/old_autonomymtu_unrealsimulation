@@ -147,13 +147,15 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 
 	//x has the wrong sign.... Need to rotate about x by 180*
 	//Try adding 180* rotation and negative z...
-	FRotator xRot = FRotator(175,0,0);
+	FRotator xRot = FRotator(0,180,0);
 	
-	FTransform baseLinkToVLP = FTransform(tempT.GetRotation());
+	//tempT.GetRotation());
+	FQuat temp = FQuat(FRotator(tempT.GetRotation().Rotator().Pitch,-tempT.GetRotation().Rotator().Yaw,-tempT.GetRotation().Rotator().Roll));
+	FTransform baseLinkToVLP = FTransform(temp);
 	//position good rotation not
 	//FTransform baseLinkToVLP = FTransform((tempT*baseLinkTf.Inverse()).GetRotation());
 	//mapToCurrentTF = baseLinkToVLP*FTransform(worldToMapTF.GetTranslation())*FTransform(tempT.GetTranslation());//*FTransform(worldToMapTF.GetTranslation())*baseLinkToVLP;	
-	mapToCurrentTF = baseLinkToVLP*FTransform(worldToMapTF.GetTranslation())*FTransform(tempT.GetTranslation());	
+	mapToCurrentTF = baseLinkToVLP*FTransform(worldToMapTF.TransformPosition(tempT.GetTranslation()));	
 	// = FTransform(tformedPosition.GetRotation(),tformedPosition.GetTranslation(),FVector(1,1,1));//(UKismetMathLibrary::ComposeTransforms(worldToMapTF,tempT));
 	//UE_LOG(LogTemp, Warning, TEXT("Name: %s"),*RootComponent->GetAttachParent()->GetAttachParent()->GetName());
 	
