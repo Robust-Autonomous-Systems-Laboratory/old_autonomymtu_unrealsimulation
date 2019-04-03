@@ -135,9 +135,6 @@ void AROS_actor::tf2Msg(FTransform ptCldTransform, FString frame_id, int msgSeq)
 	TSharedPtr<ROSMessages::geometry_msgs::TransformStamped> tf2StampMessage(new ROSMessages::geometry_msgs::TransformStamped());
 	
 	//-------------------Message header creation and population-----------//
-	UTopic *TfTopic = NewObject<UTopic>(UTopic::StaticClass());
-	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
-	TfTopic->Init(rosinst->ROSIntegrationCore, TEXT("Junk"), TEXT("geometry_msgs/TransformStamped"), 1);
 	
 	// Header(uint32 seq, FROSTime time, FString frame_id)
 	tf2StampMessage->header = ROSMessages::std_msgs::Header((uint32)msgSeq, FROSTime::Now(), frame_id);
@@ -146,7 +143,7 @@ void AROS_actor::tf2Msg(FTransform ptCldTransform, FString frame_id, int msgSeq)
 	FVector tf = ptCldTransform.GetTranslation().RotateAngleAxis(180.0f, forwardNormal)/100;
 	tf2StampMessage->transform.translation = ROSMessages::geometry_msgs::Vector3(tf.X,tf.Y,-tf.Z);
 	// Flip rotation to ENU
-	FQuat temp = FQuat(ptCldTransform.GetRotation().Y,ptCldTransform.GetRotation().X,-ptCldTransform.GetRotation().Z,ptCldTransform.GetRotation().W);
+	FQuat temp = FQuat(ptCldTransform.GetRotation().X,ptCldTransform.GetRotation().Y,ptCldTransform.GetRotation().Z,ptCldTransform.GetRotation().W);
 	tf2StampMessage->transform.rotation = ROSMessages::geometry_msgs::Quaternion(temp);
 	
     tf2Message->transforms.Add(*tf2StampMessage);

@@ -147,8 +147,15 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 
 	//x has the wrong sign.... Need to rotate about x by 180*
 	//Try adding 180* rotation and negative z...
-	mapToCurrentTF = UKismetMathLibrary::ComposeTransforms(tempT,worldToMapTF);
-	//UE_LOG(LogTemp, Warning, TEXT("Name: %s"),*RootComponent->GetAttachParent()->GetAttachParent()->GetAttachParent()->GetName());
+	FRotator xRot = FRotator(175,0,0);
+	
+	FTransform baseLinkToVLP = FTransform(tempT.GetRotation());
+	//position good rotation not
+	//FTransform baseLinkToVLP = FTransform((tempT*baseLinkTf.Inverse()).GetRotation());
+	//mapToCurrentTF = baseLinkToVLP*FTransform(worldToMapTF.GetTranslation())*FTransform(tempT.GetTranslation());//*FTransform(worldToMapTF.GetTranslation())*baseLinkToVLP;	
+	mapToCurrentTF = baseLinkToVLP*FTransform(worldToMapTF.GetTranslation())*FTransform(tempT.GetTranslation());	
+	// = FTransform(tformedPosition.GetRotation(),tformedPosition.GetTranslation(),FVector(1,1,1));//(UKismetMathLibrary::ComposeTransforms(worldToMapTF,tempT));
+	//UE_LOG(LogTemp, Warning, TEXT("Name: %s"),*RootComponent->GetAttachParent()->GetAttachParent()->GetName());
 	
 	RootComponent->AddLocalRotation(eachRot); // Do the first one manually
 	for (; RootComponent->RelativeRotation.Yaw < scanEndAngle; RootComponent->AddLocalRotation(eachRot)) {
