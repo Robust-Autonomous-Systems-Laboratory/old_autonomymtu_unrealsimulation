@@ -8,7 +8,7 @@
 #include "Components/ArrowComponent.h"
 #include "Lidar.generated.h"
 
-UCLASS()
+UCLASS(Blueprintable)
 class HUSKY_KRC_API ALidar : public AActor
 {
 	GENERATED_BODY()

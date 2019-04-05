@@ -6,7 +6,7 @@
 #include "Engine/World.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "Kismet/KismetSystemLibrary.h"
-#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/Material.h"
 #include "EngineUtils.h"
 #include "Engine/StaticMeshActor.h"
 
@@ -39,7 +39,7 @@ ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), d
 	// Setup Material for Static Mesh
 	static ConstructorHelpers::FObjectFinder<UMaterial> basicMaterial(TEXT("Material'/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial'"));
 	if (basicMaterial.Succeeded()) {
-		cylinder->SetMaterial(0, UMaterialInstanceDynamic::Create(basicMaterial.Object, cylinder));
+		cylinder->SetMaterial(0, basicMaterial.Object);
 	}
 	cylinder->SetRelativeScale3D(FVector(0.25, 0.25, 0.25));
 	
