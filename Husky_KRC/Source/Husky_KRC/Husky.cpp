@@ -8,34 +8,30 @@ AHusky::AHusky()
 {
  	// Set this pawn to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
-
-	// --- SOME CONSTANTS ---
-	// The Block All Collision Profile/Preset
-	static FName blockAll = TEXT("BlockAll");
-
-	// BIG TODO: Potentially load Static Meshes and materials in the editor and not in code.
-	// Since we're not deploying as a game, it might be okay, but the Unreal Docs recommend not doing it this way.
+	SetTickGroup(ETickingGroup::TG_PostPhysics);
 
 	// The various Static Meshes that we use
+	// BIG TODO: Potentially load Static Meshes in the editor and not in code.
+	// Since we're not deploying as a game, it might be okay, but the Unreal Docs recommend not doing it this way.
+	// ANOTHER TODO: The masses of some of these things (like base link) are not the same as the blueprint Husky. But I can't figure out why.
 	static ConstructorHelpers::FObjectFinder<UStaticMesh>   baseLinkMesh(TEXT("StaticMesh'/Game/Husky/Meshes/base_link.base_link'"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> topChassisMesh(TEXT("StaticMesh'/Game/Husky/Meshes/top_chassis.top_chassis'"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh>      wheelMesh(TEXT("StaticMesh'/Game/Husky/Meshes/wheel.wheel'"));
-
-	// The various Materials that we use
-	static ConstructorHelpers::FObjectFinder<UMaterial>  blackMaterial(TEXT("Material'/Game/Husky/Materials/Black.Black'"));
-	static ConstructorHelpers::FObjectFinder<UMaterial> yellowMaterial(TEXT("Material'/Game/Husky/Materials/HuskyYellow.HuskyYellow'"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh>     bumperMesh(TEXT("StaticMesh'/Game/Husky/Meshes/bumper.bumper'"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh>   topPlateMesh(TEXT("StaticMesh'/Game/Husky/Meshes/top_plate.top_plate'"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh>   topFrameMesh(TEXT("StaticMesh'/Game/Husky/Meshes/top_frame.top_frame'"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh>      vn100Mesh(TEXT("StaticMesh'/Game/Husky/Meshes/vn100.vn100'"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh>        vlpMesh(TEXT("StaticMesh'/Game/Husky/Meshes/vlp.vlp'"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh>      emlidMesh(TEXT("StaticMesh'/Game/Husky/Meshes/emlid.emlid'"));
 
 	// --- THE COMPONENTS ---
 	// Base Link will be our RootComponent
 	UStaticMeshComponent* baseLink = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Base Link"));
 	RootComponent = baseLink;
 	baseLink->SetSimulatePhysics(true);
-	baseLink->SetCollisionProfileName(blockAll);
+	baseLink->SetCollisionProfileName(TEXT("BlockAll"));
 	if (baseLinkMesh.Succeeded()) {
 		baseLink->SetStaticMesh(baseLinkMesh.Object);
-	}
-	if (blackMaterial.Succeeded()) {
-		baseLink->SetMaterial(0, blackMaterial.Object);
 	}
 
 	// Spring Arm with External Camera
@@ -54,21 +50,89 @@ AHusky::AHusky()
 	if (topChassisMesh.Succeeded()) {
 		topChassis->SetStaticMesh(topChassisMesh.Object);
 	}
-	if (yellowMaterial.Succeeded()) {
-		topChassis->SetMaterial(0, yellowMaterial.Object);
-	}
 
 	// Wheels!
 	// These are all the same except for positions. Hence why we use a method.
-	setupWheel(wheelFR, wheelphysFR, TEXT("Wheel FR"), TEXT("Wheel Physics FR"), FVector( 25.6F,  28.54F, 3.282F), wheelMesh.Object, blackMaterial.Object);
-	setupWheel(wheelFL, wheelphysFL, TEXT("Wheel FL"), TEXT("Wheel Physics FL"), FVector( 25.6F, -28.54F, 3.282F), wheelMesh.Object, blackMaterial.Object);
-	setupWheel(wheelRR, wheelphysRR, TEXT("Wheel RR"), TEXT("Wheel Physics RR"), FVector(-25.6F,  28.54F, 3.282F), wheelMesh.Object, blackMaterial.Object);
-	setupWheel(wheelRL, wheelphysRL, TEXT("Wheel RL"), TEXT("Wheel Physics RL"), FVector(-25.6F, -28.54F, 3.282F), wheelMesh.Object, blackMaterial.Object);
+	setupWheel(wheelFR, wheelphysFR, TEXT("Wheel FR"), TEXT("Wheel Physics FR"), FVector( 25.6F,  28.54F, 3.282F), wheelMesh.Object);
+	setupWheel(wheelFL, wheelphysFL, TEXT("Wheel FL"), TEXT("Wheel Physics FL"), FVector( 25.6F, -28.54F, 3.282F), wheelMesh.Object);
+	setupWheel(wheelRR, wheelphysRR, TEXT("Wheel RR"), TEXT("Wheel Physics RR"), FVector(-25.6F,  28.54F, 3.282F), wheelMesh.Object);
+	setupWheel(wheelRL, wheelphysRL, TEXT("Wheel RL"), TEXT("Wheel Physics RL"), FVector(-25.6F, -28.54F, 3.282F), wheelMesh.Object);
 
-	// Others coming soon
+	// Bumpers
+	// There isn't as much here, so I'm just going to duplicate code
+	frontBumper = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Front Bumper"));
+	frontBumper->SetupAttachment(RootComponent);
+	frontBumper->SetRelativeLocation(FVector(48.0F, 0.0F, 9.1F));
+	frontBumper->SetEnableGravity(false);
+	if (bumperMesh.Succeeded()) {
+		frontBumper->SetStaticMesh(bumperMesh.Object);
+	}
+	rearBumper = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Rear Bumper"));
+	rearBumper->SetupAttachment(RootComponent);
+	rearBumper->SetRelativeLocationAndRotation(FVector(-48.0F, 0.0F, 9.1F), FRotator(180.0F, 0.0F, 0.0F));
+	rearBumper->SetEnableGravity(false);
+	if (bumperMesh.Succeeded()) {
+		rearBumper->SetStaticMesh(bumperMesh.Object);
+	}
+
+	// Top Plate
+	topPlate = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Top Plate"));
+	topPlate->SetupAttachment(RootComponent);
+	topPlate->SetRelativeLocation(FVector(8.12F, 0.0F, 22.5F));
+	topPlate->SetEnableGravity(false);
+	if (topPlateMesh.Succeeded()) {
+		topPlate->SetStaticMesh(topPlateMesh.Object);
+	}
+
+	// Top Frame
+	topFrame = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Top Frame"));
+	topFrame->SetupAttachment(RootComponent);
+	topFrame->SetRelativeLocation(FVector(8.12F, 0.0F, 22.5F));
+	topFrame->SetMassOverrideInKg(NAME_None, 5.0F);
+	if (topFrameMesh.Succeeded()) {
+		topFrame->SetStaticMesh(topFrameMesh.Object);
+	}
+
+	// Onboard Camera
+	onboardCam = CreateDefaultSubobject<UCameraComponent>(TEXT("Onbard Camera"));
+	onboardCam->SetupAttachment(RootComponent);
+	onboardCam->SetRelativeLocation(FVector(41.12F, 10.0F, 47.89F));
+	onboardCam->SetRelativeScale3D(FVector(0.1F, 0.1F, 0.1F));
+
+	// All our various data devices
+	// vn100 (IMU)
+	vn100 = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("vn100"));
+	vn100->SetupAttachment(RootComponent);
+	vn100->SetRelativeLocationAndRotation(FVector(13.2F, 0.0F, 37.42625F), FRotator(0.0F, 180.0F, 0.0F));
+	vn100->SetEnableGravity(false);
+	if (vn100Mesh.Succeeded()) {
+		vn100->SetStaticMesh(vn100Mesh.Object);
+	}
+	// NOTE: A Child Actor Component goes here...IF I HAD ONE! (Dinkleberg...)
+
+	// vlp (Lidar)
+	vlp = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("vlp"));
+	vlp->SetupAttachment(RootComponent);
+	vlp->SetRelativeLocationAndRotation(FVector(47.49F, 0.0F, 61.14F), FRotator(5.0F, 180.0F, 180.0F));
+	vlp->SetMassOverrideInKg(NAME_None, 0.83F);
+	if (vlpMesh.Succeeded()) {
+		vlp->SetStaticMesh(vlpMesh.Object);
+	}
+	// TODO: Figure out what to do with Child Actor Components... (Lidar actor should go here)
+
+	// emlid (GPS)
+	emlid = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("emlid"));
+	emlid->SetupAttachment(RootComponent);
+	emlid->SetRelativeLocationAndRotation(FVector(-18.55F, 0.0F, 55.04F), FRotator(0.0F, 45.0F, 0.0F));
+	emlid->SetEnableGravity(false);
+	if (emlidMesh.Succeeded()) {
+		emlid->SetStaticMesh(emlidMesh.Object);
+	}
+
+	// TODO: Again, figure out Child Actor Components. (This is where the ROSActor would go)
 }
 
-FORCEINLINE void AHusky::setupWheel(UStaticMeshComponent* wheel, UPhysicsConstraintComponent* phys, FName wheelName, FName physName, FVector pos, UStaticMesh* mesh, UMaterial* mat) {
+FORCEINLINE void AHusky::setupWheel(UStaticMeshComponent* wheel, UPhysicsConstraintComponent* phys, FName wheelName, FName physName, FVector pos, UStaticMesh* mesh) {
 	// Wheel itself
 	wheel = CreateDefaultSubobject<UStaticMeshComponent>(wheelName);
 	wheel->SetupAttachment(RootComponent);
@@ -76,12 +140,10 @@ FORCEINLINE void AHusky::setupWheel(UStaticMeshComponent* wheel, UPhysicsConstra
 	wheel->SetSimulatePhysics(true);
 	wheel->SetMassOverrideInKg(NAME_None, 1.8F);
 	wheel->SetEnableGravity(false);
+	wheel->SetCollisionProfileName(TEXT("BlockAll"));
 	// The !! thing is what the Success() method does on the FObjectFinder does. So just do it here.
 	if (!!mesh) {
 		wheel->SetStaticMesh(mesh);
-	}
-	if (!!mat) {
-		wheel->SetMaterial(0, mat);
 	}
 
 	// Physics Constraint
