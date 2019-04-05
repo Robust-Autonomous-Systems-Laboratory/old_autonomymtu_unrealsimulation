@@ -6,7 +6,9 @@
 #include "GameFramework/Pawn.h"
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Materials/Material.h"
 #include "PhysicsEngine/PhysicsConstraintComponent.h"
 #include "Husky.generated.h"
 
@@ -31,6 +33,8 @@ public:
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
 private:
+	// Helper method for setting up the wheels
+	void setupWheel(UStaticMeshComponent* wheel, UPhysicsConstraintComponent* phys, FName wheelName, FName physName, FVector pos, UStaticMesh* mesh, UMaterial* mat);
 	// All the components
 	// TODO: See how many of these need to be held on to
 	// base_link will be RootComponent
