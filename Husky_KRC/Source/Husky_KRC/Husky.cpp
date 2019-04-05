@@ -11,7 +11,7 @@ AHusky::AHusky()
 
 	// --- SOME CONSTANTS ---
 	// The Block All Collision Profile/Preset
-	static FString blockAll = TEXT("BlockAll");
+	static FName blockAll = TEXT("BlockAll");
 
 	// BIG TODO: Potentially load Static Meshes and materials in the editor and not in code.
 	// Since we're not deploying as a game, it might be okay, but the Unreal Docs recommend not doing it this way.
@@ -30,7 +30,7 @@ AHusky::AHusky()
 	UStaticMeshComponent* baseLink = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Base Link"));
 	RootComponent = baseLink;
 	baseLink->SetSimulatePhysics(true);
-	baseLink->SetCollisionProfileName(TEXT("BlockAll"));
+	baseLink->SetCollisionProfileName(blockAll);
 	if (baseLinkMesh.Succeeded()) {
 		baseLink->SetStaticMesh(baseLinkMesh.Object);
 	}
@@ -76,6 +76,7 @@ FORCEINLINE void AHusky::setupWheel(UStaticMeshComponent* wheel, UPhysicsConstra
 	wheel->SetSimulatePhysics(true);
 	wheel->SetMassOverrideInKg(NAME_None, 1.8F);
 	wheel->SetEnableGravity(false);
+	// The !! thing is what the Success() method does on the FObjectFinder does. So just do it here.
 	if (!!mesh) {
 		wheel->SetStaticMesh(mesh);
 	}
@@ -83,17 +84,16 @@ FORCEINLINE void AHusky::setupWheel(UStaticMeshComponent* wheel, UPhysicsConstra
 		wheel->SetMaterial(0, mat);
 	}
 
-	// TODO: Left off here. Somethings funky about this initialization for the Physics Constraints.
-
 	// Physics Constraint
 	phys = CreateDefaultSubobject<UPhysicsConstraintComponent>(physName);
-	phys->SetRelativeLocation(wheel->RelativeLocation);
+	phys->SetupAttachment(RootComponent);
+	phys->SetRelativeLocation(wheel->RelativeLocation); // Using this instead of pos because idk, it feels more right.
 	phys->SetHiddenInGame(true);
 	// We know that our RootComponent is a UStaticMeshComponent, which is a UPrimitiveComponent.
 	phys->SetConstrainedComponents(dynamic_cast<UPrimitiveComponent*>(RootComponent), NAME_None, wheel, NAME_None);
 	phys->SetDisableCollision(true);
 	phys->ConstraintInstance.ProfileInstance.ProjectionLinearTolerance = 0.2F;
-	phys->ConstraintInstance.ProfileInstance.ProjectionLinearTolerance = 0.0F;
+	phys->ConstraintInstance.ProfileInstance.ProjectionAngularTolerance = 0.0F;
 	phys->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Locked, 45.0F);
 	phys->SetAngularTwistLimit(EAngularConstraintMotion::ACM_Locked, 45.0F);
 }
