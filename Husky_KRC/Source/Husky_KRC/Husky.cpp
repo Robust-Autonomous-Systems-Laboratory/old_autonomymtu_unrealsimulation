@@ -26,7 +26,9 @@ AHusky::AHusky()
 
 	// --- THE COMPONENTS ---
 	// Base Link will be our RootComponent
-	UStaticMeshComponent* baseLink = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Base Link"));
+	// Call it RootComponent to avoid some bugs during construction.
+	// UE automatically changes the name of the RootComponent later to RootComponent
+	UStaticMeshComponent* baseLink = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RootComponent"));
 	RootComponent = baseLink;
 	baseLink->SetSimulatePhysics(true);
 	baseLink->SetCollisionProfileName(TEXT("BlockAll"));
@@ -88,7 +90,7 @@ AHusky::AHusky()
 	topFrame = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Top Frame"));
 	topFrame->SetupAttachment(RootComponent);
 	topFrame->SetRelativeLocation(FVector(8.12F, 0.0F, 22.5F));
-	topFrame->SetMassOverrideInKg(NAME_None, 5.0F);
+	topFrame->GetBodyInstance()->SetMassOverride(5.0F);
 	if (topFrameMesh.Succeeded()) {
 		topFrame->SetStaticMesh(topFrameMesh.Object);
 	}
@@ -114,7 +116,7 @@ AHusky::AHusky()
 	vlp = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("vlp"));
 	vlp->SetupAttachment(RootComponent);
 	vlp->SetRelativeLocationAndRotation(FVector(47.49F, 0.0F, 61.14F), FRotator(5.0F, 180.0F, 180.0F));
-	vlp->SetMassOverrideInKg(NAME_None, 0.83F);
+	vlp->GetBodyInstance()->SetMassOverride(0.83F);
 	if (vlpMesh.Succeeded()) {
 		vlp->SetStaticMesh(vlpMesh.Object);
 	}
@@ -138,7 +140,7 @@ FORCEINLINE void AHusky::setupWheel(UStaticMeshComponent* wheel, UPhysicsConstra
 	wheel->SetupAttachment(RootComponent);
 	wheel->SetRelativeLocation(pos);
 	wheel->SetSimulatePhysics(true);
-	wheel->SetMassOverrideInKg(NAME_None, 1.8F);
+	wheel->GetBodyInstance()->SetMassOverride(1.8F);
 	wheel->SetEnableGravity(false);
 	wheel->SetCollisionProfileName(TEXT("BlockAll"));
 	// The !! thing is what the Success() method does on the FObjectFinder does. So just do it here.
@@ -164,7 +166,7 @@ FORCEINLINE void AHusky::setupWheel(UStaticMeshComponent* wheel, UPhysicsConstra
 void AHusky::BeginPlay()
 {
 	Super::BeginPlay();
-	
+
 }
 
 // Called every frame
