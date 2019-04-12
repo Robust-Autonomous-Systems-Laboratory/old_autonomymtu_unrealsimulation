@@ -4,7 +4,7 @@
 #include "ConstructorHelpers.h"
 
 // Sets default values
-AHusky::AHusky() : maxVelocity(5.0F), wheelRadius(0.1651F), damping(10.0F), driveUpdateFreq(1.0F), engineTorque(0.0F), rpm(50.0F), currentGain(20.0F), rpmLimit(3000.0F), accelFactor(100.0F), decelFactor(100.0F)
+AHusky::AHusky() : maxVelocity(5.0F), wheelRadius(0.1651F), damping(10.0F), driveUpdateFreq(1.0F), engineTorque(0.0F), rpm(50.0F), currentGain(20.0F), isAccelerating(false), rpmLimit(3000.0F), accelFactor(100.0F), decelFactor(100.0F), oldTime(0.0F), posStdDev(0.03F), rotStdDev(0.03F)
 {
  	// Set this pawn to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
@@ -194,11 +194,27 @@ void AHusky::BeginPlay()
 	// Save off the initial inverse transform for later use
 	initialInverseTransform = GetActorTransform().Inverse();
 
+	// Create our timelines
+	FOnTimelineEvent cmd_vel_timer, odom, clear_vars_timer;
+
+	cmd_vel.SetTimelineLengthMode(ETimelineLengthMode::TL_LastKeyFrame); // The length of this timeline is the last keyframe (In our case, 0.2F)
+	cmd_vel.SetLooping(true); // Loop!
+	cmd_vel_timer.BindUFunction(this, TEXT("updateTorque")); // Bind this event to our updateTorque function
+	cmd_vel.AddEvent(0.2F, cmd_vel_timer); // Place a keyframe at 0.2F, and when we hit it, fire on the cmd_vel_timer event
+	odom.BindUFunction(this, TEXT("handleOdomMsg")); // Bind this event to our handleOdomMsg function
+	// Make 4 keyframes, 0.05F, 0.10F, 0.15F, 0.20F, and when we hit them, fire on the odom event
+	for (int i = 1; i <= 4; i++) {
+		cmd_vel.AddEvent(0.05F * i, odom);
+	}
+	cmd_vel.SetPlayRate(driveUpdateFreq);
+	cmd_vel.Play();
+
+	// We're going to have one keyframe at 0.5F, but we want the timeline length to be 1.0F
+	clr_cmd_vel.SetTimelineLength(1.0F);
+	clear_vars_timer.BindUFunction(this, TEXT("clearTwstValues"));
+	clr_cmd_vel.AddEvent(0.5F, clear_vars_timer);
+
 	// TODO: Setup Twist Message Receiver
-
-	// TODO: Set the Play Rate of the cmd_vel_timeline to be driveUpdateFreq
-
-	// TODO: Start the cmd_vel_timeline
 }
 
 // Called every frame
@@ -207,14 +223,61 @@ void AHusky::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 
 	// Set the new engine torque
-	rpm = engineTorqueCurve->GetFloatValue(rpm) * currentGain;
-
+	if (engineTorqueCurve != nullptr) {
+		engineTorque = engineTorqueCurve->GetFloatValue(rpm) * currentGain;
+	}
+	
 	// RPM Control
 	if (isAccelerating) {
 		rpm = FMath::Min(rpmLimit, rpm + accelFactor * DeltaTime);
 	} else {
 		rpm = FMath::Max(0.0F, rpm - decelFactor * DeltaTime);
 	}
+
+	// Feed the new dt to the timelines.
+	cmd_vel.TickTimeline(DeltaTime);
+	clr_cmd_vel.TickTimeline(DeltaTime);
+}
+
+void AHusky::updateTorque() {
+	FVector tmp = wheelRR->GetRightVector();
+	wheelFR->AddTorqueInRadians(tmp * engineTorque * (linear.X + angular.Z), NAME_None, true);
+	wheelRR->AddTorqueInRadians(tmp * engineTorque * (linear.X + angular.Z), NAME_None, true);
+	tmp = wheelRL->GetRightVector();
+	wheelFL->AddTorqueInRadians(tmp * engineTorque * (linear.X - angular.Z), NAME_None, true);
+	wheelRL->AddTorqueInRadians(tmp * engineTorque * (linear.X - angular.Z), NAME_None, true);
+}
+
+void AHusky::handleOdomMsg() {
+	static FRotator rollHalf(0.0F, 0.0F, 180.0F);
+
+	// Compute the new dt
+	float curTime = GetWorld()->GetRealTimeSeconds();
+	float dt = curTime - oldTime;
+	oldTime = curTime;
+
+	// Prepare the parameters for the messages
+	// Vertical pipe is the Dot Product.
+	float r = wheelFR->GetPhysicsAngularVelocityInRadians() | wheelFR->GetRightVector();
+	float l = wheelFL->GetPhysicsAngularVelocityInRadians() | wheelFL->GetRightVector();
+	float direction = FMath::Sign<float>(wheelRadius * (r + l) / 2.0F);
+
+	FVector perfectPos = rollHalf.RotateVector(initialInverseTransform.TransformPosition(GetActorLocation()) / 100.0F);
+	perfectPos.Z *= -1;
+	FVector position = perfectPos + (FMath::VRand() * posStdDev);
+
+	FRotator perfectOrientation = initialInverseTransform.TransformRotation(GetActorRotation().Quaternion()).Rotator();
+	FVector tmp = FMath::VRand() * rotStdDev;
+	FRotator orientation = FQuat(perfectOrientation.Quaternion() * FRotator(tmp.Y, tmp.Z, tmp.X).Quaternion()).Rotator();
+
+	// TODO: Wheel Odom Msg & Perfect Odom Msg go here
+	//       Need to set up the ROSActor first
+}
+
+void AHusky::clearTwstValues() {
+	isAccelerating = false;
+	linear = FVector::ZeroVector;
+	angular = FVector::ZeroVector;
 }
 
 // Called to bind functionality to input

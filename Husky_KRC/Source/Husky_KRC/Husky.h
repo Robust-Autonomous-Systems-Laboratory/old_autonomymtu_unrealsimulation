@@ -7,6 +7,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TimelineComponent.h"
 #include "Curves/CurveFloat.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -58,6 +59,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Deceleration Factor", ClamMin="0.0"))
 	float decelFactor;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Position Standard Deviation", ClampMin="0.0"))
+	float posStdDev;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Rotation Standard Deviation", ClampMin="0.0"))
+	float rotStdDev;
+
 private:
 	// Helper method for setting up the wheels
 	void setupWheel(UStaticMeshComponent* wheel, UPhysicsConstraintComponent* phys, FName wheelName, FName physName, FVector pos, UStaticMesh* mesh);
@@ -66,6 +73,15 @@ private:
 	void addLengthToSA();
 	void subLengthFromSA();
 	void toggleCamera();
+
+	// Callback functions for timeline events
+	// They have to be UFUNCTIONs for this to work.
+	UFUNCTION()
+	void updateTorque();
+	UFUNCTION()
+	void handleOdomMsg();
+	UFUNCTION()
+	void clearTwstValues();
 
 	// All the components
 	// TODO: See how many of these need to be held on to
@@ -76,6 +92,10 @@ private:
 	UStaticMeshComponent* topChassis, *wheelFL, *wheelFR, *wheelRL, *wheelRR, *frontBumper, *rearBumper, *topPlate, *topFrame, *vn100, *vlp, *emlid;
 	UPhysicsConstraintComponent* wheelphysFL, *wheelphysFR, *wheelphysRL, *wheelphysRR;
 
+	// Our Timelines
+	// TODO: See if these need to be UTimelineComponents. Hopefully not.
+	FTimeline cmd_vel, clr_cmd_vel;
+
 	// Other internal variables we use
 	FTransform initialInverseTransform;
 	float engineTorque;
@@ -83,4 +103,6 @@ private:
 	UCurveFloat* engineTorqueCurve;
 	float rpm;
 	bool isAccelerating;
+	FVector linear, angular;
+	float oldTime;
 };
