@@ -4,7 +4,7 @@
 #include "ConstructorHelpers.h"
 
 // Sets default values
-AHusky::AHusky()
+AHusky::AHusky() : maxVelocity(5.0F), wheelRadius(0.1651F), damping(10.0F), driveUpdateFreq(1.0F), engineTorque(0.0F), rpm(50.0F), currentGain(20.0F), rpmLimit(3000.0F), accelFactor(100.0F), decelFactor(100.0F)
 {
  	// Set this pawn to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
@@ -132,6 +132,12 @@ AHusky::AHusky()
 	}
 
 	// TODO: Again, figure out Child Actor Components. (This is where the ROSActor would go)
+
+	// Load in the Engine Torque Curve now for later use
+	static ConstructorHelpers::FObjectFinder<UCurveFloat> engineTorqueCurveFinder(TEXT("CurveFloat'/Game/Husky/Blueprints/engineTorqueCurve.engineTorqueCurve'"));
+	if (engineTorqueCurveFinder.Succeeded()) {
+		engineTorqueCurve = engineTorqueCurveFinder.Object;
+	}
 }
 
 FORCEINLINE void AHusky::setupWheel(UStaticMeshComponent* wheel, UPhysicsConstraintComponent* phys, FName wheelName, FName physName, FVector pos, UStaticMesh* mesh) {
@@ -167,6 +173,32 @@ void AHusky::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// Make sure that the external cam is the active camera
+	if (!externalCam->IsActive()) {
+		externalCam->Activate();
+	}
+	if (onboardCam->IsActive()) {
+		onboardCam->Deactivate();
+	}
+
+	// Set Wheel Velocity Limits
+	wheelRL->SetPhysicsMaxAngularVelocityInRadians(maxVelocity / wheelRadius);
+	wheelRR->SetPhysicsMaxAngularVelocityInRadians(maxVelocity / wheelRadius);
+
+	// Make sure the wheels slow down when no torque is applied
+	wheelFL->SetAngularDamping(damping);
+	wheelFR->SetAngularDamping(damping);
+	wheelRL->SetAngularDamping(damping);
+	wheelRR->SetAngularDamping(damping);
+
+	// Save off the initial inverse transform for later use
+	initialInverseTransform = GetActorTransform().Inverse();
+
+	// TODO: Setup Twist Message Receiver
+
+	// TODO: Set the Play Rate of the cmd_vel_timeline to be driveUpdateFreq
+
+	// TODO: Start the cmd_vel_timeline
 }
 
 // Called every frame
@@ -174,6 +206,15 @@ void AHusky::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
+	// Set the new engine torque
+	rpm = engineTorqueCurve->GetFloatValue(rpm) * currentGain;
+
+	// RPM Control
+	if (isAccelerating) {
+		rpm = FMath::Min(rpmLimit, rpm + accelFactor * DeltaTime);
+	} else {
+		rpm = FMath::Max(0.0F, rpm - decelFactor * DeltaTime);
+	}
 }
 
 // Called to bind functionality to input
@@ -181,5 +222,27 @@ void AHusky::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
+	PlayerInputComponent->BindKey(EKeys::MouseScrollDown, EInputEvent::IE_Pressed,  this, &AHusky::addLengthToSA);
+	PlayerInputComponent->BindKey(EKeys::MouseScrollUp,   EInputEvent::IE_Pressed,  this, &AHusky::subLengthFromSA);
+	PlayerInputComponent->BindKey(EKeys::Tab,             EInputEvent::IE_Released, this, &AHusky::toggleCamera);
+}
+
+// Callback functions for the above functions for keybindings
+void AHusky::addLengthToSA() {
+	springArm->TargetArmLength += 30.0F;
+}
+
+void AHusky::subLengthFromSA() {
+	springArm->TargetArmLength -= 30.0F;
+	// Make sure to clamp it at 0.
+	// The engine might do this for us, but I just want to make 100% sure.
+	if (springArm->TargetArmLength < 0.0F) {
+		springArm->TargetArmLength = 0.0F;
+	}
+}
+
+void AHusky::toggleCamera() {
+	externalCam->SetActive(!externalCam->IsActive());
+	onboardCam->SetActive(!onboardCam->IsActive());
 }
 

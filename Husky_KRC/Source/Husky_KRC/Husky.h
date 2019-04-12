@@ -5,7 +5,9 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "Camera/CameraComponent.h"
+#include "Components/InputComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Curves/CurveFloat.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "PhysicsEngine/PhysicsConstraintComponent.h"
@@ -31,9 +33,40 @@ public:
 	// Called to bind functionality to input
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Husky Max Velocity", ClampMin="0.0"))
+	float maxVelocity;
+
+	// TODO: See if we can derive this from the wheel meshes.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Wheel Radius", ClampMin="0.0"))
+	float wheelRadius;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Damping", ClampMin="0.0"))
+	float damping;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Drive Update Frequency", ClampMin="0.0"))
+	float driveUpdateFreq;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Current Gain", ClampMin="0.0"))
+	float currentGain;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="RPM Limit", ClampMin="0.0"))
+	float rpmLimit;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Acceleration Factor", ClampMin="0.0"))
+	float accelFactor;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Husky", meta = (DisplayName = "Deceleration Factor", ClamMin = "0.0"))
+	float decelFactor;
+
 private:
 	// Helper method for setting up the wheels
 	void setupWheel(UStaticMeshComponent* wheel, UPhysicsConstraintComponent* phys, FName wheelName, FName physName, FVector pos, UStaticMesh* mesh);
+
+	// Callback functions for user input
+	void addLengthToSA();
+	void subLengthFromSA();
+	void toggleCamera();
+
 	// All the components
 	// TODO: See how many of these need to be held on to
 	// base_link will be RootComponent
@@ -42,4 +75,12 @@ private:
 	UCameraComponent* externalCam, *onboardCam;
 	UStaticMeshComponent* topChassis, *wheelFL, *wheelFR, *wheelRL, *wheelRR, *frontBumper, *rearBumper, *topPlate, *topFrame, *vn100, *vlp, *emlid;
 	UPhysicsConstraintComponent* wheelphysFL, *wheelphysFR, *wheelphysRL, *wheelphysRR;
+
+	// Other internal variables we use
+	FTransform initialInverseTransform;
+	float engineTorque;
+	UPROPERTY()
+	UCurveFloat* engineTorqueCurve;
+	float rpm;
+	bool isAccelerating;
 };

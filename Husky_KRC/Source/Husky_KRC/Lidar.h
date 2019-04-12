@@ -21,8 +21,10 @@ protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 
+#if WITH_EDITOR
 	// Called when a UPROPERTY is changed in the editor
 	virtual void PostEditChangeProperty(struct FPropertyChangedEvent &Event) override;
+#endif // WITH_EDITOR
 
 public:	
 	// Called every frame
