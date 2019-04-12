@@ -55,7 +55,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Acceleration Factor", ClampMin="0.0"))
 	float accelFactor;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Husky", meta = (DisplayName = "Deceleration Factor", ClamMin = "0.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta = (DisplayName="Deceleration Factor", ClamMin="0.0"))
 	float decelFactor;
 
 private:
