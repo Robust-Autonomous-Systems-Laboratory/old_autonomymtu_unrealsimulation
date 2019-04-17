@@ -11,6 +11,8 @@
 #include "ROSIntegration/Classes/RI/Topic.h"
 #include "ROS_actor.generated.h"
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnTwistMsgDispatched, const FVector&, Linear, const FVector&, Angular);
+
 UCLASS()
 class HUSKY_KRC_API AROS_actor : public AActor
 {
@@ -84,12 +86,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="Perfect Point Cloud Publish Topic")	
 	FString ptcld2SecondPubName;
 
+	// Delegate for twist messages
+	UPROPERTY()
+	FOnTwistMsgDispatched twistMsgDispatcher;
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
-	
-	UFUNCTION(BlueprintImplementableEvent, Category = Twister)
-	void OnTwistMessage(const FVector& linear, const FVector& angular);
 	
 	void OnWorldTickStart(ELevelTick TickType, float DeltaTime);
 

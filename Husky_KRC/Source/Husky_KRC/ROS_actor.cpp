@@ -3,8 +3,8 @@
 // ROS Includes
 #include "ROS_actor.h"
 
-
 #include "Clock.h"
+#include "Engine/World.h"
 #include "ROSIntegration/Classes/RI/Topic.h"
 #include "ROSIntegration/Classes/ROSIntegrationGameInstance.h"
 #include "ROSIntegration/Public/std_msgs/String.h"
@@ -118,7 +118,9 @@ void AROS_actor::twistMsgSub(){
 			FVector linear = FVector((*Concrete).linear.x,(*Concrete).linear.y,(*Concrete).linear.z);
 			FVector angular = FVector((*Concrete).angular.x,(*Concrete).angular.y,(*Concrete).angular.z);
 			
-			OnTwistMessage(linear, angular);
+			if (twistMsgDispatcher.IsBound()) {
+				twistMsgDispatcher.Broadcast(linear, angular);
+			}
 		}
 		return;
 	};

@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "Camera/CameraComponent.h"
+#include "Components/ChildActorComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TimelineComponent.h"
@@ -12,6 +13,9 @@
 #include "Engine/StaticMesh.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "PhysicsEngine/PhysicsConstraintComponent.h"
+#include "Templates/SubclassOf.h"
+#include "Lidar.h"
+#include "ROS_actor.h"
 #include "Husky.generated.h"
 
 UCLASS()
@@ -65,6 +69,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Rotation Standard Deviation", ClampMin="0.0"))
 	float rotStdDev;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky|Child Actors", meta=(DisplayName="Lidar Blueprint"))
+	TSubclassOf<ALidar> lidarClass;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky|Child Actors", meta=(DisplayName="ROS Comm Blueprint"))
+	TSubclassOf<AROS_actor> rosCommClass;
+
 private:
 	// Helper method for setting up the wheels
 	void setupWheel(UStaticMeshComponent* wheel, UPhysicsConstraintComponent* phys, FName wheelName, FName physName, FVector pos, UStaticMesh* mesh);
@@ -91,6 +101,7 @@ private:
 	UCameraComponent* externalCam, *onboardCam;
 	UStaticMeshComponent* topChassis, *wheelFL, *wheelFR, *wheelRL, *wheelRR, *frontBumper, *rearBumper, *topPlate, *topFrame, *vn100, *vlp, *emlid;
 	UPhysicsConstraintComponent* wheelphysFL, *wheelphysFR, *wheelphysRL, *wheelphysRR;
+	UChildActorComponent* vn, *vlp16, *rosComm;
 
 	// Our Timelines
 	// TODO: See if these need to be UTimelineComponents. Hopefully not.

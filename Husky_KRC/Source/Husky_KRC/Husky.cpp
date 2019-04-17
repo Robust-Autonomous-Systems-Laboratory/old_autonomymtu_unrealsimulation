@@ -4,7 +4,7 @@
 #include "ConstructorHelpers.h"
 
 // Sets default values
-AHusky::AHusky() : maxVelocity(5.0F), wheelRadius(0.1651F), damping(10.0F), driveUpdateFreq(1.0F), engineTorque(0.0F), rpm(50.0F), currentGain(20.0F), isAccelerating(false), rpmLimit(3000.0F), accelFactor(100.0F), decelFactor(100.0F), oldTime(0.0F), posStdDev(0.03F), rotStdDev(0.03F)
+AHusky::AHusky() : maxVelocity(5.0F), wheelRadius(0.1651F), damping(10.0F), driveUpdateFreq(1.0F), engineTorque(0.0F), rpm(50.0F), currentGain(20.0F), isAccelerating(false), rpmLimit(3000.0F), accelFactor(100.0F), decelFactor(100.0F), oldTime(0.0F), posStdDev(0.03F), rotStdDev(0.03F), lidarClass(ALidar::StaticClass()), rosCommClass(AROS_actor::StaticClass())
 {
  	// Set this pawn to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
@@ -110,7 +110,9 @@ AHusky::AHusky() : maxVelocity(5.0F), wheelRadius(0.1651F), damping(10.0F), driv
 	if (vn100Mesh.Succeeded()) {
 		vn100->SetStaticMesh(vn100Mesh.Object);
 	}
-	// NOTE: A Child Actor Component goes here...IF I HAD ONE! (Dinkleberg...)
+	// Have this commented out until we have a class to assign to this
+	//vn = CreateDefaultSubobject<UChildActorComponent>(TEXT("VN"));
+	//vn->SetupAttachment(vn100);
 
 	// vlp (Lidar)
 	vlp = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("vlp"));
@@ -120,7 +122,10 @@ AHusky::AHusky() : maxVelocity(5.0F), wheelRadius(0.1651F), damping(10.0F), driv
 	if (vlpMesh.Succeeded()) {
 		vlp->SetStaticMesh(vlpMesh.Object);
 	}
-	// TODO: Figure out what to do with Child Actor Components... (Lidar actor should go here)
+	vlp16 = CreateDefaultSubobject<UChildActorComponent>(TEXT("VLP-16"));
+	vlp16->SetupAttachment(vlp);
+	vlp16->SetChildActorClass(lidarClass);
+	vlp16->SetVisibility(false);
 
 	// emlid (GPS)
 	emlid = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("emlid"));
@@ -131,7 +136,10 @@ AHusky::AHusky() : maxVelocity(5.0F), wheelRadius(0.1651F), damping(10.0F), driv
 		emlid->SetStaticMesh(emlidMesh.Object);
 	}
 
-	// TODO: Again, figure out Child Actor Components. (This is where the ROSActor would go)
+	rosComm = CreateDefaultSubobject<UChildActorComponent>(TEXT("ROSComm"));
+	rosComm->SetupAttachment(RootComponent);
+	rosComm->SetChildActorClass(rosCommClass);
+	rosComm->SetVisibility(false);
 
 	// Load in the Engine Torque Curve now for later use
 	static ConstructorHelpers::FObjectFinder<UCurveFloat> engineTorqueCurveFinder(TEXT("CurveFloat'/Game/Husky/Blueprints/engineTorqueCurve.engineTorqueCurve'"));
@@ -172,6 +180,11 @@ FORCEINLINE void AHusky::setupWheel(UStaticMeshComponent* wheel, UPhysicsConstra
 void AHusky::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// TODO: This may not go here
+	vlp16->SetChildActorClass(lidarClass);
+	rosComm->SetChildActorClass(rosCommClass);
+	// TODO: Hook up delegate
 
 	// Make sure that the external cam is the active camera
 	if (!externalCam->IsActive()) {
