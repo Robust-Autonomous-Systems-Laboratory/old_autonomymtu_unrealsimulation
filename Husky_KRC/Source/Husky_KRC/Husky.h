@@ -92,6 +92,10 @@ private:
 	void handleOdomMsg();
 	UFUNCTION()
 	void clearTwstValues();
+	
+	// Callback for Twist Message Received
+	UFUNCTION()
+	void onTwist(const FVector& linear, const FVector& angular);
 
 	// All the components
 	// TODO: See how many of these need to be held on to

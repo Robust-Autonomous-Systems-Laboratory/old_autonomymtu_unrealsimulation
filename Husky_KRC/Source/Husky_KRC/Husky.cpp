@@ -227,7 +227,10 @@ void AHusky::BeginPlay()
 	clear_vars_timer.BindUFunction(this, TEXT("clearTwstValues"));
 	clr_cmd_vel.AddEvent(0.5F, clear_vars_timer);
 
-	// TODO: Setup Twist Message Receiver
+	// This is very very roundabout. I don't like it.
+	FScriptDelegate twistCallback;
+	twistCallback.BindUFunction(this, TEXT("onTwist"));
+	((AROS_actor*)rosComm->GetChildActor())->twistMsgDispatcher.Add(twistCallback);
 }
 
 // Called every frame
@@ -291,6 +294,13 @@ void AHusky::clearTwstValues() {
 	isAccelerating = false;
 	linear = FVector::ZeroVector;
 	angular = FVector::ZeroVector;
+}
+
+void AHusky::onTwist(const FVector& linear, const FVector& angular) {
+	this->linear = linear;
+	this->angular = angular;
+	this->isAccelerating = true;
+	clr_cmd_vel.PlayFromStart();
 }
 
 // Called to bind functionality to input

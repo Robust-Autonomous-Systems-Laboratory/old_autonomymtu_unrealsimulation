@@ -5,7 +5,8 @@
 // Standard Includes
 #include <algorithm>
 #include "CoreMinimal.h"
-#include <Engine/GameInstance.h>
+#include "Delegates/Delegate.h"
+#include "Engine/GameInstance.h"
 #include "GameFramework/Actor.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "ROSIntegration/Classes/RI/Topic.h"
@@ -87,7 +88,7 @@ public:
 	FString ptcld2SecondPubName;
 
 	// Delegate for twist messages
-	UPROPERTY()
+	UPROPERTY(BlueprintAssignable, Category="ROSCOM")
 	FOnTwistMsgDispatched twistMsgDispatcher;
 
 protected:
