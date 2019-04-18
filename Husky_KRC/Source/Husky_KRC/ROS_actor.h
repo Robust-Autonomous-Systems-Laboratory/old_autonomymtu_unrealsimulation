@@ -19,6 +19,7 @@ class HUSKY_KRC_API AROS_actor : public AActor
 {
 	GENERATED_BODY()
 	
+public:
 	// Initialize everything, should probably just make the topic names be UPROPERTY's
 	
 	// pointCloud2 publisher. Data port expects vector in x,y,z order concatenated.
@@ -42,17 +43,16 @@ class HUSKY_KRC_API AROS_actor : public AActor
 	
 	// Wheel Odometery publisher
 	UFUNCTION(BlueprintCallable, Category="Wheel odom Publisher")	
-	virtual void wheelOdomMsg(const float direction, const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, const float &dt, FVector &angularV, FVector &linearV, FString frame_id, int msgSeq);
+	virtual void wheelOdomMsg(const float direction, const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, const float &dt, FVector &angularV, FVector &linearV, FString frame_id, int32 msgSeq);
 	
 	// Perfect Odometery publisher
 	UFUNCTION(BlueprintCallable, Category="Perfect odom Publisher")	
-	virtual void perfectOdomMsg(const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, FString frame_id, int msgSeq);
+	virtual void perfectOdomMsg(const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, FString frame_id, int32 msgSeq);
 
 	// IMU message publisher function
 	UFUNCTION(BlueprintCallable, Category="IMU msg Publisher")		
 	virtual void imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient, FString frame_id, int msgSeq);
-	
-public:	
+		
 	// Sets default values for this actor's properties
 	AROS_actor();
 	

@@ -4,16 +4,19 @@
 #include "ConstructorHelpers.h"
 
 // Sets default values
-AHusky::AHusky() : maxVelocity(5.0F), wheelRadius(0.1651F), damping(10.0F), driveUpdateFreq(1.0F), engineTorque(0.0F), rpm(50.0F), currentGain(20.0F), isAccelerating(false), rpmLimit(3000.0F), accelFactor(100.0F), decelFactor(100.0F), oldTime(0.0F), posStdDev(0.03F), rotStdDev(0.03F), lidarClass(ALidar::StaticClass()), rosCommClass(AROS_actor::StaticClass())
+AHusky::AHusky()
+	: maxVelocity(5.0F), wheelRadius(0.1651F), damping(10.0F), driveUpdateFreq(1.0F), engineTorque(0.0F), rpm(50.0F),
+	  currentGain(20.0F), isAccelerating(false), rpmLimit(3000.0F), accelFactor(100.0F), decelFactor(100.0F), oldTime(0.0F),
+	  posStdDev(0.03F), rotStdDev(0.03F), lidarClass(ALidar::StaticClass()), rosCommClass(AROS_actor::StaticClass()), linear(ForceInit),
+	  angular(ForceInit), linearV(ForceInit), angularV(ForceInit)
 {
  	// Set this pawn to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
 	SetTickGroup(ETickingGroup::TG_PostPhysics);
 
 	// The various Static Meshes that we use
-	// BIG TODO: Potentially load Static Meshes in the editor and not in code.
+	// NOTE: We may potentially want to load these Static Meshes in the editor and not in code.
 	// Since we're not deploying as a game, it might be okay, but the Unreal Docs recommend not doing it this way.
-	// ANOTHER TODO: The masses of some of these things (like base link) are not the same as the blueprint Husky. But I can't figure out why.
 	static ConstructorHelpers::FObjectFinder<UStaticMesh>   baseLinkMesh(TEXT("StaticMesh'/Game/Husky/Meshes/base_link.base_link'"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> topChassisMesh(TEXT("StaticMesh'/Game/Husky/Meshes/top_chassis.top_chassis'"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh>      wheelMesh(TEXT("StaticMesh'/Game/Husky/Meshes/wheel.wheel'"));
@@ -122,6 +125,7 @@ AHusky::AHusky() : maxVelocity(5.0F), wheelRadius(0.1651F), damping(10.0F), driv
 	if (vlpMesh.Succeeded()) {
 		vlp->SetStaticMesh(vlpMesh.Object);
 	}
+	// The actual Lidar actor itself
 	vlp16 = CreateDefaultSubobject<UChildActorComponent>(TEXT("VLP-16"));
 	vlp16->SetupAttachment(vlp);
 	vlp16->SetChildActorClass(lidarClass);
@@ -136,6 +140,7 @@ AHusky::AHusky() : maxVelocity(5.0F), wheelRadius(0.1651F), damping(10.0F), driv
 		emlid->SetStaticMesh(emlidMesh.Object);
 	}
 
+	// ROS Comm Actor
 	rosComm = CreateDefaultSubobject<UChildActorComponent>(TEXT("ROSComm"));
 	rosComm->SetupAttachment(RootComponent);
 	rosComm->SetChildActorClass(rosCommClass);
@@ -208,6 +213,7 @@ void AHusky::BeginPlay()
 	initialInverseTransform = GetActorTransform().Inverse();
 
 	// Create our timelines
+	// These are events that we bind our functions that have our timeline logic in them.
 	FOnTimelineEvent cmd_vel_timer, odom, clear_vars_timer;
 
 	cmd_vel.SetTimelineLengthMode(ETimelineLengthMode::TL_LastKeyFrame); // The length of this timeline is the last keyframe (In our case, 0.2F)
@@ -227,11 +233,38 @@ void AHusky::BeginPlay()
 	clear_vars_timer.BindUFunction(this, TEXT("clearTwstValues"));
 	clr_cmd_vel.AddEvent(0.5F, clear_vars_timer);
 
-	// This is very very roundabout. I don't like it.
-	FScriptDelegate twistCallback;
-	twistCallback.BindUFunction(this, TEXT("onTwist"));
-	((AROS_actor*)rosComm->GetChildActor())->twistMsgDispatcher.Add(twistCallback);
+	// Bind our function to the Twist Message Dispatcher, so we get the twist messages.
+	((AROS_actor*)rosComm->GetChildActor())->twistMsgDispatcher.AddDynamic(this, &AHusky::onTwist);
 }
+
+#if WITH_EDITOR
+// Make sure things that get set in constructors/BeginPlay get updated if they're updated in the Editor.
+// NOTE: I don't think we need to worry about BeginPlay, but I'm not 100% sure, so I have those vars here for now.
+void AHusky::PostEditChangeProperty(struct FPropertyChangedEvent &Event) {
+	FName propName = Event.GetPropertyName();
+	if (propName == GET_MEMBER_NAME_CHECKED(AHusky, maxVelocity) || propName == GET_MEMBER_NAME_CHECKED(AHusky, wheelRadius)) {
+		wheelRL->SetPhysicsMaxAngularVelocityInRadians(maxVelocity / wheelRadius);
+		wheelRR->SetPhysicsMaxAngularVelocityInRadians(maxVelocity / wheelRadius);
+	} else if (propName == GET_MEMBER_NAME_CHECKED(AHusky, damping)) {
+		wheelFL->SetAngularDamping(damping);
+		wheelFR->SetAngularDamping(damping);
+		wheelRL->SetAngularDamping(damping);
+		wheelRR->SetAngularDamping(damping);
+	} else if (propName == GET_MEMBER_NAME_CHECKED(AHusky, driveUpdateFreq)) {
+		cmd_vel.SetPlayRate(driveUpdateFreq);
+	} else if (propName == GET_MEMBER_NAME_CHECKED(AHusky, lidarClass)) {
+		vlp16->SetChildActorClass(lidarClass);
+		vlp16->DestroyChildActor();
+		vlp16->CreateChildActor();
+	} else if (propName == GET_MEMBER_NAME_CHECKED(AHusky, rosCommClass)) {
+		rosComm->SetChildActorClass(rosCommClass);
+		rosComm->DestroyChildActor();
+		rosComm->CreateChildActor();
+	}
+
+	Super::PostEditChangeProperty(Event);
+}
+#endif // WITH_EDITOR
 
 // Called every frame
 void AHusky::Tick(float DeltaTime)
@@ -278,18 +311,29 @@ void AHusky::handleOdomMsg() {
 	float l = wheelFL->GetPhysicsAngularVelocityInRadians() | wheelFL->GetRightVector();
 	float direction = FMath::Sign<float>(wheelRadius * (r + l) / 2.0F);
 
+	// Position for Perfect Odom
 	FVector perfectPos = rollHalf.RotateVector(initialInverseTransform.TransformPosition(GetActorLocation()) / 100.0F);
 	perfectPos.Z *= -1;
+	// Position for Wheel Odom
 	FVector position = perfectPos + (FMath::VRand() * posStdDev);
 
+	// Orientation for Perfect Odom
 	FRotator perfectOrientation = initialInverseTransform.TransformRotation(GetActorRotation().Quaternion()).Rotator();
+	// Orientation for Wheel Odom
 	FVector tmp = FMath::VRand() * rotStdDev;
 	FRotator orientation = FQuat(perfectOrientation.Quaternion() * FRotator(tmp.Y, tmp.Z, tmp.X).Quaternion()).Rotator();
 
-	// TODO: Wheel Odom Msg & Perfect Odom Msg go here
-	//       Need to set up the ROSActor first
+	// Actually send the messasges
+	// First, cast the AActor to our AROS_actor
+	AROS_actor* rosA = dynamic_cast<AROS_actor*>(rosComm->GetChildActor());
+	// Make sure the cast worked.
+	if (rosA != nullptr) {
+		rosA->wheelOdomMsg(direction, position, orientation, dynamic_cast<UPrimitiveComponent*>(RootComponent)->GetPhysicsLinearVelocity() / 100.0F, FVector(0.0F, 0.0F, angularV.Z), dt, angularV, linearV, TEXT("odom"), 0);
+		rosA->perfectOdomMsg(perfectPos, perfectOrientation, FVector::ZeroVector, FVector::ZeroVector, TEXT("odom"), 0);
+	}
 }
 
+// Called from a timeline
 void AHusky::clearTwstValues() {
 	isAccelerating = false;
 	linear = FVector::ZeroVector;
@@ -300,7 +344,7 @@ void AHusky::onTwist(const FVector& linear, const FVector& angular) {
 	this->linear = linear;
 	this->angular = angular;
 	this->isAccelerating = true;
-	clr_cmd_vel.PlayFromStart();
+	clr_cmd_vel.PlayFromStart(); // Start the timeline to clear these values after a little bit
 }
 
 // Called to bind functionality to input

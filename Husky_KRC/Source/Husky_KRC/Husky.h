@@ -31,6 +31,11 @@ protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 
+#if WITH_EDITOR
+	// Called when a UPROPERTY is changed in the editor
+	virtual void PostEditChangeProperty(struct FPropertyChangedEvent &Event) override;
+#endif // WITH_EDITOR
+
 public:	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
@@ -41,7 +46,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Husky Max Velocity", ClampMin="0.0"))
 	float maxVelocity;
 
-	// TODO: See if we can derive this from the wheel meshes.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Wheel Radius", ClampMin="0.0"))
 	float wheelRadius;
 
@@ -118,6 +122,6 @@ private:
 	UCurveFloat* engineTorqueCurve;
 	float rpm;
 	bool isAccelerating;
-	FVector linear, angular;
+	FVector linear, angular, linearV, angularV;
 	float oldTime;
 };

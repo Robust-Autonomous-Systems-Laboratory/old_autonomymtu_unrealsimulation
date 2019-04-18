@@ -229,7 +229,7 @@ void AROS_actor::gpsOdomMsg(const FVector &position, FString frame_id, int msgSe
 }
 
 // Wheel odometry message function
-void AROS_actor::wheelOdomMsg(const float direction, const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, const float &dt, FVector &angularV, FVector &linearV, FString frame_id, int msgSeq)
+void AROS_actor::wheelOdomMsg(const float direction, const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, const float &dt, FVector &angularV, FVector &linearV, FString frame_id, int32 msgSeq)
 {
 
 	// Create an instance of our wheel Odom message
@@ -291,7 +291,7 @@ void AROS_actor::wheelOdomMsg(const float direction, const FVector &position, co
 
 
 // Perfect odometry message function
-void AROS_actor::perfectOdomMsg(const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, FString frame_id, int msgSeq)
+void AROS_actor::perfectOdomMsg(const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, FString frame_id, int32 msgSeq)
 {
 
 	// Create an instance of our wheel Odom message
