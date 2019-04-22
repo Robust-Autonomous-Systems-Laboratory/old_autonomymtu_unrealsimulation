@@ -1,27 +1,43 @@
 # README #
 
-This contains our Unreal simulation stuff. Unreal 4.20
+# ROS/Unreal simulation project
+##	Purpose
+This simulation setup is a project based upon the Unreal game engine tied into ROS. The purpose is for better simulation as well as better real-time sensor performance.
 
-HUSKY_KRC:
-Simulation items related to ARC project in the KRC test world.
+The ground mesh area/test area is the Keweenaw Research Center (KRC) off-road autonomy area.
+https://www.mtu.edu/krc/
 
-Note: This project contains the ROS integration plugin: https://github.com/code-iai/ROSIntegration
+## Background information
+###	Simulation requirements
+1) Make sure you have Unreal Engine version 4.20.3 installed. https://www.unrealengine.com/en-US/download
+2) Visual Studio 2017 also needs to be installed if on Windows: https://visualstudio.microsoft.com/downloads/
 
-One issue that may appear in compilation is if the project does not find the header files that are included in the plugin content.
-If this is the case the way to fix that issue is: 
+## Launch/Run project
+1) Clone the project at: https://bitbucket.org/prometheusborealis/simulationunreal/src/master/
+2) This project contains the ROS integration plugin found at: https://github.com/code-iai/ROSIntegration
+When cloning the entire project make sure the directory at: simulationUnreal\Husky_KRC\Plugins\ROSIntegration is not empty.
+3) Go to simulationUnreal\Husky_KRC and launch project by double clicking Husky_KRC.uproject
+Note: For the first time if the project does not build: 
+	1) right click on Husky_KRC.uproject
+	2) **Generate Visual Studio Project Files**
+	3) Double click Husky_KRC.sln
+	4) Build files in Visual Studio once launched
 
-modify: <project name>/Source/<project name>.Build.cs
+4) On the same network open a different machine with Ubuntu 16.04 running
+5) Once the Unreal simulation is launched, navigate to Content/ROS_Communication
+6) Set the ROSBridge Server host according to the IP address of the Ubuntu machine 
+![ROSBridge Server host](Documentation/gameInstance.JPG)
+7) On the Ubuntu machine: sudo apt-get install ros-kinetic-rosbridge-suite
+8) roslaunch rosbridge_server rosbridge_tcp.launch bson_only_mode:=True
+9) Publish to the /cmd_vel topic in ROS to drive the Husky, run: rostopic list to subscribe to any topic
 
-From:
+#### Extra's
+1) To change any LiDAR parameter navigate to C++ instance of the LiDAR at Content\Lidar\Test
+![LiDAR parameters](Documentation/lidarParams.JPG)
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore" });
-		
-		PrivateDependencyModuleNames.AddRange(new string[] { 	});
-		
-To:
-		
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "ROSIntegration" });
-		
-		PublicIncludePaths.AddRange(new string[] { "ROSIntegration/Public", "ROSIntegration/Classes" });
-		
-		PrivateDependencyModuleNames.AddRange(new string[] { "ROSIntegration" });
+# Contact
+```Sam Kysar
+skysar@mtu.edu```
+
+```Parker Young
+pjyoung@mtu.edu```
