@@ -43,6 +43,12 @@ public:
 	// Called to bind functionality to input
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
+	UPROPERTY(BlueprintReadOnly)
+	UStaticMeshComponent* vn100;
+
+	UPROPERTY(BlueprintReadOnly)
+	UChildActorComponent* vn;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Husky Max Velocity", ClampMin="0.0"))
 	float maxVelocity;
 
@@ -81,7 +87,7 @@ public:
 
 private:
 	// Helper method for setting up the wheels
-	void setupWheel(UStaticMeshComponent* wheel, UPhysicsConstraintComponent* phys, FName wheelName, FName physName, FVector pos, UStaticMesh* mesh);
+	void setupWheel(UStaticMeshComponent** wheel, UPhysicsConstraintComponent** phys, FName wheelName, FName physName, FVector pos, UStaticMesh* mesh);
 
 	// Callback functions for user input
 	void addLengthToSA();
@@ -107,9 +113,9 @@ private:
 	// Currently skipping husky cam
 	USpringArmComponent* springArm;
 	UCameraComponent* externalCam, *onboardCam;
-	UStaticMeshComponent* topChassis, *wheelFL, *wheelFR, *wheelRL, *wheelRR, *frontBumper, *rearBumper, *topPlate, *topFrame, *vn100, *vlp, *emlid;
+	UStaticMeshComponent* topChassis, *wheelFL, *wheelFR, *wheelRL, *wheelRR, *frontBumper, *rearBumper, *topPlate, *topFrame, *vlp, *emlid;
 	UPhysicsConstraintComponent* wheelphysFL, *wheelphysFR, *wheelphysRL, *wheelphysRR;
-	UChildActorComponent* vn, *vlp16, *rosComm;
+	UChildActorComponent* vlp16, *rosComm;
 
 	// Our Timelines
 	// TODO: See if these need to be UTimelineComponents. Hopefully not.

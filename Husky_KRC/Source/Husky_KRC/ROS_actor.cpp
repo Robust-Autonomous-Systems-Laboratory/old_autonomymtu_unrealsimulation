@@ -22,15 +22,15 @@ static FROSTime originalTime;
 
 // Sets default values
 AROS_actor::AROS_actor() : 
-imuPubTopicName(FString(TEXT("/imu/data"))),
-ptcld2PubName(FString(TEXT("/velodyne_points"))),
-ptcld2SecondPubName(FString(TEXT("/perfect/pointCloud"))),
-gpsPubName(FString(TEXT("/odometry/gps"))),
-wheelPubName(FString(TEXT("/husky_velocity_controller/odom"))),
-twistSubTopicName(FString(TEXT("/cmd_vel"))),
-tf2PubTopicName("/tf"),
-oldPosition(FVector(0,0,0)),
-oldOrientation(FRotator(0,0,0))
+imuPubTopicName(TEXT("/imu/data")),
+ptcld2PubName(TEXT("/velodyne_points")),
+ptcld2SecondPubName(TEXT("/perfect/pointCloud")),
+gpsPubName(TEXT("/odometry/gps")),
+wheelPubName(TEXT("/husky_velocity_controller/odom")),
+twistSubTopicName(TEXT("/cmd_vel")),
+tf2PubTopicName(TEXT("/tf")),
+oldPosition(ForceInit),
+oldOrientation(ForceInit)
 
 {
  	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
@@ -61,7 +61,7 @@ void AROS_actor::BeginPlay()
 	PerfectOdomTopic = NewObject<UTopic>(UTopic::StaticClass());
 	
 	// Initialize all of the Topics
-	ClockTopic->Init(rosinst->ROSIntegrationCore, FString(TEXT("/clock")), FString(TEXT("rosgraph_msgs/Clock")), 3);
+	ClockTopic->Init(rosinst->ROSIntegrationCore,TEXT("/clock"), TEXT("rosgraph_msgs/Clock"), 3);
 	PtCld2Topic->Init(rosinst->ROSIntegrationCore, ptcld2PubName, TEXT("sensor_msgs/PointCloud2"), 1);
 	PtCld2SecondTopic->Init(rosinst->ROSIntegrationCore, ptcld2SecondPubName, TEXT("sensor_msgs/PointCloud2"), 1);
 	ImuTopic->Init(rosinst->ROSIntegrationCore, imuPubTopicName, TEXT("sensor_msgs/Imu"), 1);

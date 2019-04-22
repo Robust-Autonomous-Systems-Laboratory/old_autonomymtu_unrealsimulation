@@ -58,10 +58,10 @@ AHusky::AHusky()
 
 	// Wheels!
 	// These are all the same except for positions. Hence why we use a method.
-	setupWheel(wheelFR, wheelphysFR, TEXT("Wheel FR"), TEXT("Wheel Physics FR"), FVector( 25.6F,  28.54F, 3.282F), wheelMesh.Object);
-	setupWheel(wheelFL, wheelphysFL, TEXT("Wheel FL"), TEXT("Wheel Physics FL"), FVector( 25.6F, -28.54F, 3.282F), wheelMesh.Object);
-	setupWheel(wheelRR, wheelphysRR, TEXT("Wheel RR"), TEXT("Wheel Physics RR"), FVector(-25.6F,  28.54F, 3.282F), wheelMesh.Object);
-	setupWheel(wheelRL, wheelphysRL, TEXT("Wheel RL"), TEXT("Wheel Physics RL"), FVector(-25.6F, -28.54F, 3.282F), wheelMesh.Object);
+	setupWheel(&wheelFR, &wheelphysFR, TEXT("Wheel FR"), TEXT("Wheel Physics FR"), FVector( 25.6F,  28.54F, 3.282F), wheelMesh.Object);
+	setupWheel(&wheelFL, &wheelphysFL, TEXT("Wheel FL"), TEXT("Wheel Physics FL"), FVector( 25.6F, -28.54F, 3.282F), wheelMesh.Object);
+	setupWheel(&wheelRR, &wheelphysRR, TEXT("Wheel RR"), TEXT("Wheel Physics RR"), FVector(-25.6F,  28.54F, 3.282F), wheelMesh.Object);
+	setupWheel(&wheelRL, &wheelphysRL, TEXT("Wheel RL"), TEXT("Wheel Physics RL"), FVector(-25.6F, -28.54F, 3.282F), wheelMesh.Object);
 
 	// Bumpers
 	// There isn't as much here, so I'm just going to duplicate code
@@ -113,9 +113,9 @@ AHusky::AHusky()
 	if (vn100Mesh.Succeeded()) {
 		vn100->SetStaticMesh(vn100Mesh.Object);
 	}
-	// Have this commented out until we have a class to assign to this
-	//vn = CreateDefaultSubobject<UChildActorComponent>(TEXT("VN"));
-	//vn->SetupAttachment(vn100);
+	// NOTE: If/when we get a child class for this, attach it here.
+	vn = CreateDefaultSubobject<UChildActorComponent>(TEXT("VN"));
+	vn->SetupAttachment(vn100);
 
 	// vlp (Lidar)
 	vlp = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("vlp"));
@@ -153,43 +153,38 @@ AHusky::AHusky()
 	}
 }
 
-FORCEINLINE void AHusky::setupWheel(UStaticMeshComponent* wheel, UPhysicsConstraintComponent* phys, FName wheelName, FName physName, FVector pos, UStaticMesh* mesh) {
+FORCEINLINE void AHusky::setupWheel(UStaticMeshComponent** wheel, UPhysicsConstraintComponent** phys, FName wheelName, FName physName, FVector pos, UStaticMesh* mesh) {
 	// Wheel itself
-	wheel = CreateDefaultSubobject<UStaticMeshComponent>(wheelName);
-	wheel->SetupAttachment(RootComponent);
-	wheel->SetRelativeLocation(pos);
-	wheel->SetSimulatePhysics(true);
-	wheel->GetBodyInstance()->SetMassOverride(1.8F);
-	wheel->SetEnableGravity(false);
-	wheel->SetCollisionProfileName(TEXT("BlockAll"));
+	*wheel = CreateDefaultSubobject<UStaticMeshComponent>(wheelName);
+	(*wheel)->SetupAttachment(RootComponent);
+	(*wheel)->SetRelativeLocation(pos);
+	(*wheel)->SetSimulatePhysics(true);
+	(*wheel)->GetBodyInstance()->SetMassOverride(1.8F);
+	(*wheel)->SetEnableGravity(false);
+	(*wheel)->SetCollisionProfileName(TEXT("BlockAll"));
 	// The !! thing is what the Success() method does on the FObjectFinder does. So just do it here.
 	if (!!mesh) {
-		wheel->SetStaticMesh(mesh);
+		(*wheel)->SetStaticMesh(mesh);
 	}
 
 	// Physics Constraint
-	phys = CreateDefaultSubobject<UPhysicsConstraintComponent>(physName);
-	phys->SetupAttachment(RootComponent);
-	phys->SetRelativeLocation(wheel->RelativeLocation); // Using this instead of pos because idk, it feels more right.
-	phys->SetHiddenInGame(true);
+	*phys = CreateDefaultSubobject<UPhysicsConstraintComponent>(physName);
+	(*phys)->SetupAttachment(RootComponent);
+	(*phys)->SetRelativeLocation((*wheel)->RelativeLocation); // Using this instead of pos because idk, it feels more right.
+	(*phys)->SetHiddenInGame(true);
 	// We know that our RootComponent is a UStaticMeshComponent, which is a UPrimitiveComponent.
-	phys->SetConstrainedComponents(dynamic_cast<UPrimitiveComponent*>(RootComponent), NAME_None, wheel, NAME_None);
-	phys->SetDisableCollision(true);
-	phys->ConstraintInstance.ProfileInstance.ProjectionLinearTolerance = 0.2F;
-	phys->ConstraintInstance.ProfileInstance.ProjectionAngularTolerance = 0.0F;
-	phys->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Locked, 45.0F);
-	phys->SetAngularTwistLimit(EAngularConstraintMotion::ACM_Locked, 45.0F);
+	(*phys)->SetConstrainedComponents(dynamic_cast<UPrimitiveComponent*>(RootComponent), NAME_None, *wheel, NAME_None);
+	(*phys)->SetDisableCollision(true);
+	(*phys)->ConstraintInstance.ProfileInstance.ProjectionLinearTolerance = 0.2F;
+	(*phys)->ConstraintInstance.ProfileInstance.ProjectionAngularTolerance = 0.0F;
+	(*phys)->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Locked, 45.0F);
+	(*phys)->SetAngularTwistLimit(EAngularConstraintMotion::ACM_Locked, 45.0F);
 }
 
 // Called when the game starts or when spawned
 void AHusky::BeginPlay()
 {
 	Super::BeginPlay();
-
-	// TODO: This may not go here
-	vlp16->SetChildActorClass(lidarClass);
-	rosComm->SetChildActorClass(rosCommClass);
-	// TODO: Hook up delegate
 
 	// Make sure that the external cam is the active camera
 	if (!externalCam->IsActive()) {
@@ -200,8 +195,8 @@ void AHusky::BeginPlay()
 	}
 
 	// Set Wheel Velocity Limits
-	wheelRL->SetPhysicsMaxAngularVelocityInRadians(maxVelocity / wheelRadius);
-	wheelRR->SetPhysicsMaxAngularVelocityInRadians(maxVelocity / wheelRadius);
+	wheelRL->GetBodyInstance()->SetMaxAngularVelocityInRadians(maxVelocity / wheelRadius, false);
+	wheelRR->GetBodyInstance()->SetMaxAngularVelocityInRadians(maxVelocity / wheelRadius, false);
 
 	// Make sure the wheels slow down when no torque is applied
 	wheelFL->SetAngularDamping(damping);
