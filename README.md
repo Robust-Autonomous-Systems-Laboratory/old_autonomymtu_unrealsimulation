@@ -6,9 +6,8 @@ This simulation setup is a project based upon the Unreal game engine tied into R
   
 The ground mesh area/test area is the Keweenaw Research Center (KRC) off-road autonomy area.  
 https://www.mtu.edu/krc/  
-  
-## Background information  
-###	Simulation requirements  
+    
+##	Simulation requirements  
 1. Make sure you have Unreal Engine version 4.20.3 installed. https://www.unrealengine.com/en-US/download  
 2. Visual Studio 2017 also needs to be installed if on Windows: https://visualstudio.microsoft.com/downloads/  
   
@@ -31,11 +30,11 @@ Note: For the first time if the project does not build:
 8. roslaunch rosbridge_server rosbridge_tcp.launch bson_only_mode:=True  
 9. Publish to the /cmd_vel topic in ROS to drive the Husky, run: rostopic list to subscribe to any topic  
   
-#### Extra's  
+## Extra's  
 1. To change any LiDAR parameter navigate to C++ instance of the LiDAR at Content\Lidar\Test  
 ![LiDAR parameters](Documentation/lidarParams.JPG)  
   
-# Contact
+## Contact
 ```Sam Kysar  
 skysar@mtu.edu```  
   
