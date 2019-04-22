@@ -1,5 +1,3 @@
-# README #  
-  
 # ROS/Unreal simulation project  
 ##	Purpose  
 This simulation setup is a project based upon the Unreal game engine tied into ROS. The purpose is for better simulation as well as better real-time sensor performance.  
