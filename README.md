@@ -9,30 +9,30 @@ https://www.mtu.edu/krc/
   
 ## Background information  
 ###	Simulation requirements  
-1) Make sure you have Unreal Engine version 4.20.3 installed. https://www.unrealengine.com/en-US/download  
-2) Visual Studio 2017 also needs to be installed if on Windows: https://visualstudio.microsoft.com/downloads/  
+1. Make sure you have Unreal Engine version 4.20.3 installed. https://www.unrealengine.com/en-US/download  
+2. Visual Studio 2017 also needs to be installed if on Windows: https://visualstudio.microsoft.com/downloads/  
   
 ## Launch/Run project  
-1) Clone the project at: https://bitbucket.org/prometheusborealis/simulationunreal/src/master/  
-2) This project contains the ROS integration plugin found at: https://github.com/code-iai/ROSIntegration  
+1. Clone the project at: https://bitbucket.org/prometheusborealis/simulationunreal/src/master/  
+2. This project contains the ROS integration plugin found at: https://github.com/code-iai/ROSIntegration  
 When cloning the entire project make sure the directory at: simulationUnreal\Husky_KRC\Plugins\ROSIntegration is not empty.  
-3) Go to simulationUnreal\Husky_KRC and launch project by double clicking Husky_KRC.uproject  
+3. Go to simulationUnreal\Husky_KRC and launch project by double clicking Husky_KRC.uproject  
 Note: For the first time if the project does not build:  
-	1) right click on Husky_KRC.uproject  
-	2) **Generate Visual Studio Project Files**  
-	3) Double click Husky_KRC.sln  
-	4) Build files in Visual Studio once launched  
+	1. right click on Husky_KRC.uproject  
+	2. **Generate Visual Studio Project Files**  
+	3. Double click Husky_KRC.sln  
+	4. Build files in Visual Studio once launched  
   
-4) On the same network open a different machine with Ubuntu 16.04 running  
-5) Once the Unreal simulation is launched, navigate to Content/ROS_Communication  
-6) Set the ROSBridge Server host according to the IP address of the Ubuntu machine   
+4. On the same network open a different machine with Ubuntu 16.04 running  
+5. Once the Unreal simulation is launched, navigate to Content/ROS_Communication  
+6. Set the ROSBridge Server host according to the IP address of the Ubuntu machine   
 ![ROSBridge Server host](Documentation/gameInstance.JPG)  
-7) On the Ubuntu machine: sudo apt-get install ros-kinetic-rosbridge-suite  
-8) roslaunch rosbridge_server rosbridge_tcp.launch bson_only_mode:=True  
-9) Publish to the /cmd_vel topic in ROS to drive the Husky, run: rostopic list to subscribe to any topic  
+7. On the Ubuntu machine: sudo apt-get install ros-kinetic-rosbridge-suite  
+8. roslaunch rosbridge_server rosbridge_tcp.launch bson_only_mode:=True  
+9. Publish to the /cmd_vel topic in ROS to drive the Husky, run: rostopic list to subscribe to any topic  
   
 #### Extra's  
-1) To change any LiDAR parameter navigate to C++ instance of the LiDAR at Content\Lidar\Test  
+1. To change any LiDAR parameter navigate to C++ instance of the LiDAR at Content\Lidar\Test  
 ![LiDAR parameters](Documentation/lidarParams.JPG)  
   
 # Contact
