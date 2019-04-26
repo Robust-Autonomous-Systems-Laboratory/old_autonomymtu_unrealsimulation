@@ -9,8 +9,7 @@
 #include "Lidar.generated.h"
 
 UCLASS(Blueprintable)
-class HUSKY_KRC_API ALidar : public AActor
-{
+class HUSKY_KRC_API ALidar : public AActor {
 	GENERATED_BODY()
 	
 public:	
@@ -33,18 +32,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Lidar", DisplayName="Generate Full Point Cloud")
 	void doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTransform worldToMapTF,FTransform &mapToCurrentTF);
 
-	// Must be more than -180*
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", DisplayName="Start Angle of Scan From X axis")
+	// The Angle (-180, 180) to start scanning from. Angle is along the X axis. Must be less than the "Scan End Angle".
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", meta=(DisplayName="Scan Start Angle", ClampMin="-179.9"))
 	float scanStartAngle;
 	
-	// Must be less than 180*
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", DisplayName="End Angle of Scan From X axis")
+	// The Angle (-180, 180) to end scanning at. Angle is along the X axis. Must be greater than the "Scan Start Angle".
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", meta=(DisplayName="Scan End Angle", ClampMax="179.9"))
 	float scanEndAngle;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", DisplayName="Vertical FOV")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", meta=(DisplayName="Vertical FOV", ClampMin="0.0"))
 	float verticalFOV;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", DisplayName="Distance (meters)")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", meta=(DisplayName="Distance (meters)"))
 	float distance;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lidar", DisplayName="Number of Channels")

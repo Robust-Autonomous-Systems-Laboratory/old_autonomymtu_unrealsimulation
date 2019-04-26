@@ -182,8 +182,7 @@ FORCEINLINE void AHusky::setupWheel(UStaticMeshComponent** wheel, UPhysicsConstr
 }
 
 // Called when the game starts or when spawned
-void AHusky::BeginPlay()
-{
+void AHusky::BeginPlay() {
 	Super::BeginPlay();
 
 	// Make sure that the external cam is the active camera
@@ -262,8 +261,7 @@ void AHusky::PostEditChangeProperty(struct FPropertyChangedEvent &Event) {
 #endif // WITH_EDITOR
 
 // Called every frame
-void AHusky::Tick(float DeltaTime)
-{
+void AHusky::Tick(float DeltaTime) {
 	Super::Tick(DeltaTime);
 
 	// Set the new engine torque
@@ -293,7 +291,9 @@ void AHusky::updateTorque() {
 }
 
 void AHusky::handleOdomMsg() {
+	// Some static variables to save some memory
 	static FRotator rollHalf(0.0F, 0.0F, 180.0F);
+	static FString odom_frame(TEXT("odom"));
 
 	// Compute the new dt
 	float curTime = GetWorld()->GetRealTimeSeconds();
@@ -323,8 +323,8 @@ void AHusky::handleOdomMsg() {
 	AROS_actor* rosA = dynamic_cast<AROS_actor*>(rosComm->GetChildActor());
 	// Make sure the cast worked.
 	if (rosA != nullptr) {
-		rosA->wheelOdomMsg(direction, position, orientation, dynamic_cast<UPrimitiveComponent*>(RootComponent)->GetPhysicsLinearVelocity() / 100.0F, FVector(0.0F, 0.0F, angularV.Z), dt, angularV, linearV, TEXT("odom"), 0);
-		rosA->perfectOdomMsg(perfectPos, perfectOrientation, FVector::ZeroVector, FVector::ZeroVector, TEXT("odom"), 0);
+		rosA->wheelOdomMsg(direction, position, orientation, dynamic_cast<UPrimitiveComponent*>(RootComponent)->GetPhysicsLinearVelocity() / 100.0F, FVector(0.0F, 0.0F, angularV.Z), dt, angularV, linearV, odom_frame, 0);
+		rosA->perfectOdomMsg(perfectPos, perfectOrientation, FVector::ZeroVector, FVector::ZeroVector, odom_frame, 0);
 	}
 }
 
@@ -335,6 +335,8 @@ void AHusky::clearTwstValues() {
 	angular = FVector::ZeroVector;
 }
 
+// Our Twist message listener.
+// This is hooked-up in BeginPlay
 void AHusky::onTwist(const FVector& linear, const FVector& angular) {
 	this->linear = linear;
 	this->angular = angular;
@@ -343,8 +345,7 @@ void AHusky::onTwist(const FVector& linear, const FVector& angular) {
 }
 
 // Called to bind functionality to input
-void AHusky::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
-{
+void AHusky::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
 	PlayerInputComponent->BindKey(EKeys::MouseScrollDown, EInputEvent::IE_Pressed,  this, &AHusky::addLengthToSA);

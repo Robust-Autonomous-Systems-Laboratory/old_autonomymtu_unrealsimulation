@@ -12,34 +12,32 @@
 #include "ROSIntegration/Classes/RI/Topic.h"
 #include "ROS_actor.generated.h"
 
+// Creates our Twist Message Dispatcher Struct
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnTwistMsgDispatched, const FVector&, Linear, const FVector&, Angular);
 
 UCLASS()
-class HUSKY_KRC_API AROS_actor : public AActor
-{
+class HUSKY_KRC_API AROS_actor : public AActor {
 	GENERATED_BODY()
 	
 public:
-	// Initialize everything, should probably just make the topic names be UPROPERTY's
-	
 	// pointCloud2 publisher. Data port expects vector in x,y,z order concatenated.
 	UFUNCTION(BlueprintCallable, Category="pointCloud2 Publisher")
-	virtual void pointCloud2Msg(const float &data, FString frame_id, int cloudSize, int cloudSeq);
+	virtual void pointCloud2Msg(const float &data, FString frame_id, int32 cloudSize, int32 cloudSeq);
 	
 	// Second pointCloud2 publisher. Data port expects vector in x,y,z order concatenated.
 	UFUNCTION(BlueprintCallable, Category="second pointCloud2 Publisher")	
-	virtual void pointCloud2MsgSecond(const float &data, FString frame_id, int cloudSize, int cloudSeq);
+	virtual void pointCloud2MsgSecond(const float &data, FString frame_id, int32 cloudSize, int32 cloudSeq);
 	
 	// Activate our Twist Subscriber Function
 	UFUNCTION(BlueprintCallable, Category="Twist Subscriber")
 	virtual void twistMsgSub();
 	
 	UFUNCTION(BlueprintCallable, Category="TF2 Publisher")
-	virtual void tf2Msg(FTransform ptCldTransform, FString frame_id, int msgSeq);
+	virtual void tf2Msg(FTransform ptCldTransform, FString frame_id, int32 msgSeq);
 
 	// GPS position publisher. X Y Z position in FVector
 	UFUNCTION(BlueprintCallable, Category="GPS position Publisher")	
-	virtual void gpsOdomMsg(const FVector &position, FString frame_id, int msgSeq);
+	virtual void gpsOdomMsg(const FVector &position, FString frame_id, int32 msgSeq);
 	
 	// Wheel Odometery publisher
 	UFUNCTION(BlueprintCallable, Category="Wheel odom Publisher")	
@@ -51,7 +49,7 @@ public:
 
 	// IMU message publisher function
 	UFUNCTION(BlueprintCallable, Category="IMU msg Publisher")		
-	virtual void imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient, FString frame_id, int msgSeq);
+	virtual void imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient, FString frame_id, int32 msgSeq);
 		
 	// Sets default values for this actor's properties
 	AROS_actor();
@@ -88,7 +86,7 @@ public:
 	FString ptcld2SecondPubName;
 
 	// Delegate for twist messages
-	UPROPERTY(BlueprintAssignable, Category="ROSCOM")
+	UPROPERTY(BlueprintAssignable, Category="ROSCOM", meta=(DisplayName="Twist Message Dispatcher"))
 	FOnTwistMsgDispatched twistMsgDispatcher;
 
 protected:

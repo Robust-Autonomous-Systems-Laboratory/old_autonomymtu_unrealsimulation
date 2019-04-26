@@ -31,16 +31,13 @@ twistSubTopicName(TEXT("/cmd_vel")),
 tf2PubTopicName(TEXT("/tf")),
 oldPosition(ForceInit),
 oldOrientation(ForceInit)
-
 {
  	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
-
 }
 
 // Called when the game starts or when spawned
-void AROS_actor::BeginPlay()
-{
+void AROS_actor::BeginPlay() {
 	Super::BeginPlay();
 	FROSTime originalTime = FROSTime::Now();
 	
@@ -70,7 +67,7 @@ void AROS_actor::BeginPlay()
 	WheelOdomTopic->Init(rosinst->ROSIntegrationCore, wheelPubName, TEXT("nav_msgs/Odometry"), 1);
 	PerfectOdomTopic->Init(rosinst->ROSIntegrationCore, TEXT("/perfect/odom"), TEXT("nav_msgs/Odometry"), 1);
 
-	// Advertise our publishers (Optional)
+	// Advertise our publishers
 	ClockTopic->Advertise();
 	PtCld2Topic->Advertise();
 	PtCld2SecondTopic->Advertise();
@@ -82,8 +79,7 @@ void AROS_actor::BeginPlay()
 }
 
 // Called every frame
-void AROS_actor::Tick(float DeltaTime)
-{
+void AROS_actor::Tick(float DeltaTime) {
 	Super::Tick(DeltaTime);
 	// Publish ROS clock
 	//rosTimeOutput();
@@ -91,19 +87,17 @@ void AROS_actor::Tick(float DeltaTime)
 }
 
 // Tick to make sure our clock topic is kept published and up to date
-void AROS_actor::OnWorldTickStart(ELevelTick TickType, float DeltaTime)
-{
-		FROSTime now = FROSTime::Now();
+void AROS_actor::OnWorldTickStart(ELevelTick TickType, float DeltaTime) {
+	FROSTime now = FROSTime::Now();
 
-		// send /clock topic to let everyone know what time it is...
-		TSharedPtr<ROSMessages::rosgraph_msgs::Clock> ClockMessage(new ROSMessages::rosgraph_msgs::Clock(now));
-		ClockTopic->Publish(ClockMessage);
+	// send /clock topic to let everyone know what time it is...
+	TSharedPtr<ROSMessages::rosgraph_msgs::Clock> ClockMessage(new ROSMessages::rosgraph_msgs::Clock(now));
+	ClockTopic->Publish(ClockMessage);
 }
 
 		
 // Activate our String Subscriber Function
-void AROS_actor::twistMsgSub(){
-	
+void AROS_actor::twistMsgSub() {
 	UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
 	TwistTopic = NewObject<UTopic>(UTopic::StaticClass());
 	TwistTopic->Init(rosinst->ROSIntegrationCore, twistSubTopicName, TEXT("geometry_msgs/Twist"),5);
@@ -112,8 +106,7 @@ void AROS_actor::twistMsgSub(){
 	std::function<void(TSharedPtr<FROSBaseMsg>)> TwistCallback = [&](TSharedPtr<FROSBaseMsg> msg) -> void
 	{
 		auto Concrete = StaticCastSharedPtr<ROSMessages::geometry_msgs::Twist>(msg);
-		if (Concrete.IsValid())
-		{
+		if (Concrete.IsValid()) {
 			//Unload the data
 			FVector linear = FVector((*Concrete).linear.x,(*Concrete).linear.y,(*Concrete).linear.z);
 			FVector angular = FVector((*Concrete).angular.x,(*Concrete).angular.y,(*Concrete).angular.z);
@@ -122,7 +115,6 @@ void AROS_actor::twistMsgSub(){
 				twistMsgDispatcher.Broadcast(linear, angular);
 			}
 		}
-		return;
 	};
 	
 	// Subscribe to the topic
@@ -130,8 +122,7 @@ void AROS_actor::twistMsgSub(){
 }
 
 // TF2 message Publisher
-void AROS_actor::tf2Msg(FTransform ptCldTransform, FString frame_id, int msgSeq)
-{
+void AROS_actor::tf2Msg(FTransform ptCldTransform, FString frame_id, int32 msgSeq) {
 	// Create an instance of our TF2 message
 	TSharedPtr<ROSMessages::tf2_msgs::TFMessage> tf2Message(new ROSMessages::tf2_msgs::TFMessage());
 	TSharedPtr<ROSMessages::geometry_msgs::TransformStamped> tf2StampMessage(new ROSMessages::geometry_msgs::TransformStamped());
@@ -151,12 +142,10 @@ void AROS_actor::tf2Msg(FTransform ptCldTransform, FString frame_id, int msgSeq)
     tf2Message->transforms.Add(*tf2StampMessage);
 	
 	Tf2Topic->Publish(tf2Message);
-	
 }
 
 // IMU message function
-void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient, FString frame_id, int msgSeq)
-{
+void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient, FString frame_id, int32 msgSeq) {
 	// Create an instance of our Imu message
 	TSharedPtr<ROSMessages::sensor_msgs::Imu> imuMessage(new ROSMessages::sensor_msgs::Imu());
 	
@@ -185,13 +174,10 @@ void AROS_actor::imuMsg(const FVector &accel, const FVector &angular, const FRot
 	imuMessage->linear_acceleration_covariance = TArray<double>(covariance, 9);
 	
 	ImuTopic->Publish(imuMessage);
-	
 }
 
 // GPS odometry message function
-void AROS_actor::gpsOdomMsg(const FVector &position, FString frame_id, int msgSeq)
-{
-
+void AROS_actor::gpsOdomMsg(const FVector &position, FString frame_id, int32 msgSeq) {
 	// Create an instance of our gps Odom message
 	TSharedPtr<ROSMessages::nav_msgs::Odometry> gpsOdomMessage(new ROSMessages::nav_msgs::Odometry());
 	
@@ -214,7 +200,6 @@ void AROS_actor::gpsOdomMsg(const FVector &position, FString frame_id, int msgSe
 	pose->position = *point;
 	poseWCov->pose = *pose;
 	
-	
 	// Set up the covariances	
 	double covariance[36] = {0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01};
 	poseWCov->covariance = TArray<double>(covariance, 36);
@@ -223,15 +208,12 @@ void AROS_actor::gpsOdomMsg(const FVector &position, FString frame_id, int msgSe
 	// Populate the Odom message
 	gpsOdomMessage->pose = *poseWCov;
 	gpsOdomMessage->twist = *twistWCov;
-	
 
 	GpsTopic->Publish(gpsOdomMessage);
 }
 
 // Wheel odometry message function
-void AROS_actor::wheelOdomMsg(const float direction, const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, const float &dt, FVector &angularV, FVector &linearV, FString frame_id, int32 msgSeq)
-{
-
+void AROS_actor::wheelOdomMsg(const float direction, const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, const float &dt, FVector &angularV, FVector &linearV, FString frame_id, int32 msgSeq) {
 	// Create an instance of our wheel Odom message
 	TSharedPtr<ROSMessages::nav_msgs::Odometry> wheelOdomMessage(new ROSMessages::nav_msgs::Odometry());
 	
@@ -289,11 +271,8 @@ void AROS_actor::wheelOdomMsg(const float direction, const FVector &position, co
 	WheelOdomTopic->Publish(wheelOdomMessage);
 }
 
-
 // Perfect odometry message function
-void AROS_actor::perfectOdomMsg(const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, FString frame_id, int32 msgSeq)
-{
-
+void AROS_actor::perfectOdomMsg(const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, FString frame_id, int32 msgSeq) {
 	// Create an instance of our wheel Odom message
 	TSharedPtr<ROSMessages::nav_msgs::Odometry> odomMessage(new ROSMessages::nav_msgs::Odometry());
 	
@@ -348,14 +327,11 @@ void AROS_actor::perfectOdomMsg(const FVector &position, const FRotator &orienta
 
 
 // pointCloud2 message function
-void AROS_actor::pointCloud2Msg(const float &data, FString frame_id, int cloudSize, int cloudSeq)
-{
-
+void AROS_actor::pointCloud2Msg(const float &data, FString frame_id, int32 cloudSize, int32 cloudSeq) {
 	// Create an instance of our point cloud message
 	TSharedPtr<ROSMessages::sensor_msgs::PointCloud2> PointCloud2Message(new ROSMessages::sensor_msgs::PointCloud2());
 	
 	//-------------------Message header creation and population-----------//
-	
 	
     // Create our data fields array
 	namespace ptCld2 = ROSMessages::sensor_msgs;
@@ -393,18 +369,14 @@ void AROS_actor::pointCloud2Msg(const float &data, FString frame_id, int cloudSi
 	PointCloud2Message->data_ptr = reinterpret_cast<const uint8*>(floatData);
 
 	PtCld2Topic->Publish(PointCloud2Message);
-		
 }
 
 // pointCloud2 message function in static map frame
-void AROS_actor::pointCloud2MsgSecond(const float &data, FString frame_id, int cloudSize, int cloudSeq)
-{
-
+void AROS_actor::pointCloud2MsgSecond(const float &data, FString frame_id, int32 cloudSize, int32 cloudSeq) {
 	// Create an instance of our point cloud message
 	TSharedPtr<ROSMessages::sensor_msgs::PointCloud2> PointCloud2Message(new ROSMessages::sensor_msgs::PointCloud2());
 	
 	//-------------------Message header creation and population-----------//
-	
 	
     // Create our data fields array
 	namespace ptCld2 = ROSMessages::sensor_msgs;
@@ -442,5 +414,4 @@ void AROS_actor::pointCloud2MsgSecond(const float &data, FString frame_id, int c
 	PointCloud2Message->data_ptr = reinterpret_cast<const uint8*>(floatData);
 
 	PtCld2SecondTopic->Publish(PointCloud2Message);
-		
 }

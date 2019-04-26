@@ -10,10 +10,8 @@
 #include "EngineUtils.h"
 #include "Engine/StaticMeshActor.h"
 
-
 // Sets default values
-ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), distance(30.0), numChannels(16), vertAngleOffset(0.0), hAnglePerSample(0.1), noiseSTDDev(0.03)
-{
+ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), distance(30.0), numChannels(16), vertAngleOffset(0.0), hAnglePerSample(0.1), noiseSTDDev(0.03) {
  	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = false;
 	// NOTE: Changed the above to false as we are now manually calling the Ray Cast method. Might want to turn this back on later.
@@ -63,8 +61,7 @@ ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), d
 }
 
 // Called when the game starts or when spawned
-void ALidar::BeginPlay()
-{
+void ALidar::BeginPlay() {
 	Super::BeginPlay();
 	
 	// Set the starting rotation
@@ -79,13 +76,9 @@ void ALidar::BeginPlay()
 	
 	startingRotation.Yaw = scanStartAngle;
 
-
-	// NOTE: This may no longer be needed, as it was only used for Printing/Spawning Particles.
-	// FVector startingLocation = lidarComponent->GetComponentLocation();
-
 	// Calculate the End Arrow offset
 	FVector endTraceLocation = endTrace->RelativeLocation;
-	endTraceLocation.X += (distance * 100); // NOTE: 100 was UU to Meters var from original Blueprint. We're looking into changing the editor as a whole into Meters to avoid this step.
+	endTraceLocation.X += (distance * 100);
 	endTrace->AddLocalOffset(endTraceLocation, false, nullptr, ETeleportType::TeleportPhysics);
 
 	// --- CALCULATING CHANNEL HEIGHT OFFSETS ---
@@ -111,7 +104,6 @@ void ALidar::BeginPlay()
 
 	// Add the parent of the LIDAR to the ignore list so the Line Traces ignore this actor
 	toIgnore.Add(RootComponent->GetAttachParent()->GetOwner());
-
 }
 
 // We only need this function if we are in the editor
@@ -120,17 +112,24 @@ void ALidar::BeginPlay()
 void ALidar::PostEditChangeProperty(struct FPropertyChangedEvent &Event) {
 	if (Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(ALidar, noiseSTDDev)) {
 		noiseDist = std::normal_distribution<float>(0.0f, noiseSTDDev);
+	} else if (Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(ALidar, scanStartAngle) && scanStartAngle > scanEndAngle) {
+		scanStartAngle = scanEndAngle - 1.0F;
+		if (scanStartAngle < -179.9F) {
+			scanStartAngle = -179.9F;
+		}
+	} else if (Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(ALidar, scanStartAngle) && scanEndAngle < scanStartAngle) {
+		scanEndAngle = scanStartAngle + 1.0F;
+		if (scanEndAngle > 179.9F) {
+			scanEndAngle = 179.9F;
+		}
 	}
 	Super::PostEditChangeProperty(Event);
 }
 #endif // WITH_EDITOR
 
 // Called every frame
-void ALidar::Tick(float DeltaTime)
-{
+void ALidar::Tick(float DeltaTime) {
 	Super::Tick(DeltaTime);
-
-	// NOTE: Might want to call doFullCast here later. For now, it will be called manually
 }
 
 void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTransform worldToMapTF,FTransform &mapToCurrentTF) {
@@ -148,16 +147,15 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 	// Create a transform from the center of the scan to the origin
 	FQuat temp = FQuat(FRotator(tempT.GetRotation().Rotator().Pitch,-tempT.GetRotation().Rotator().Yaw,-tempT.GetRotation().Rotator().Roll));
 	FTransform baseLinkToVLP = FTransform(temp);
-	mapToCurrentTF = baseLinkToVLP*FTransform(worldToMapTF.TransformPosition(tempT.GetTranslation()));	
-
+	mapToCurrentTF = baseLinkToVLP * FTransform(worldToMapTF.TransformPosition(tempT.GetTranslation()));
 	
 	RootComponent->AddLocalRotation(eachRot); // Do the first one manually
 	for (; RootComponent->RelativeRotation.Yaw < scanEndAngle; RootComponent->AddLocalRotation(eachRot)) {
 		// Make the Ray Casts
 		for (float offset : heightOffsets) {
-			// NOTE: GetWorld()->LineTraceSingleByChannel also exists. Don't know the performance implications, just know we used Kismet in the orignal Blueprint because GetWorld() function didn't exist as a node
+			// Make the cast itself!
 			UKismetSystemLibrary::LineTraceSingle(this, startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
-			if (!result.Location.Equals(FVector::ZeroVector)) { // Equals method has built-in delta for float comparisons
+			if (!result.Location.Equals(FVector::ZeroVector)) {
 				FVector noise(noiseDist(genx), noiseDist(geny), noiseDist(genz));
 				
 				FVector localLoc = tempT.InverseTransformPosition(result.Location)/100;
@@ -174,8 +172,6 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 				perfectPoints.Add(idealPoints.X);
 				perfectPoints.Add(idealPoints.Y);
 				perfectPoints.Add(-idealPoints.Z);
-				
-				// NOTE: Particles and Printing used to be here, in case we want that again.
 			}
 		}
 	}
@@ -187,7 +183,6 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTr
 // Small performance boost in startup when inlined
 FORCEINLINE float ALidar::calculateHeight(float angle) {
 	// DegTan is inlined to FMath::Tan with a degrees to radians conversion
-	return UKismetMathLibrary::DegTan(angle) * distance * 100 ; // 100 was UU to Meters, see above for note.
-	// Multiplying by scale used to be part of the above equation, but it was removed for now while we figure out the cm -> m in Unreal debacle.
+	return UKismetMathLibrary::DegTan(angle) * distance * 100 ; // UU (cm) to m
 }
 
