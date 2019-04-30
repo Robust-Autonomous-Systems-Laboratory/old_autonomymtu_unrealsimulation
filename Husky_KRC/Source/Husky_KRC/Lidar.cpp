@@ -1,11 +1,11 @@
 /*
-* Copyright (c) Michigan Technological University (MTU)
-* All rights reserved.
-* Part of the Automotive Research Center (ARC) project by MTU.
-* This project is distributed under the MIT License.
-* A copy should have been included with the source distribution.
-* If not, you can obtain a copy at https://opensource.org/licenses/MIT
-*/
+ * Copyright (c) Michigan Technological University (MTU)
+ * All rights reserved.
+ * Part of the Automotive Research Center (ARC) project by MTU.
+ * This project is distributed under the MIT License.
+ * A copy should have been included with the source distribution.
+ * If not, you can obtain a copy at https://opensource.org/licenses/MIT
+ */
 
 #include "Lidar.h"
 #include "ConstructorHelpers.h"
@@ -18,178 +18,210 @@
 #include "Engine/StaticMeshActor.h"
 
 // Sets default values
-ALidar::ALidar() : scanStartAngle(-179), scanEndAngle(179), verticalFOV(30.0), distance(30.0), numChannels(16), vertAngleOffset(0.0), hAnglePerSample(0.1), noiseSTDDev(0.03) {
- 	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = false;
-	// NOTE: Changed the above to false as we are now manually calling the Ray Cast method. Might want to turn this back on later.
+ALidar::ALidar()
+  : scan_start_angle_(-179), scan_end_angle_(179), vertical_FOV_(30.0), distance_(30.0),
+    num_channels_(16), vert_angle_offset_(0.0), h_angle_per_sample_(0.1), noise_std_dev_(0.03)
+{
+  // Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
+  PrimaryActorTick.bCanEverTick = false;
 
-	// Creates parent LiDAR component
-	USceneComponent* lidarComponent = CreateDefaultSubobject<USceneComponent>(TEXT("LiDAR"));
-	RootComponent = lidarComponent;
+  // Creates parent LiDAR component
+  USceneComponent* lidarComponent = CreateDefaultSubobject<USceneComponent>(TEXT("LiDAR"));
+  RootComponent = lidarComponent;
 
-	// Creates the cylinder of the actual LiDAR sensors
-	UStaticMeshComponent* cylinder = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Cylinder"));
-    cylinder->SetupAttachment(RootComponent);
-	// Setup Static Mesh
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> cylinderMesh(TEXT("StaticMesh'/Engine/BasicShapes/Cylinder.Cylinder'"));
-	if (cylinderMesh.Succeeded()) {
-		cylinder->SetStaticMesh(cylinderMesh.Object);
-		// Turn off collision, otherwise the Husky becomes Airborne!
-		cylinder->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		cylinder->SetEnableGravity(false);
-		//cylinder->SetSimulatePhysics(false);
-		cylinder->SetCollisionResponseToChannel(ECollisionChannel::ECC_Visibility, ECollisionResponse::ECR_Ignore);
-		cylinder->SetCollisionResponseToChannel(ECollisionChannel::ECC_Camera, ECollisionResponse::ECR_Ignore);
-	}
-	// Setup Material for Static Mesh
-	static ConstructorHelpers::FObjectFinder<UMaterial> basicMaterial(TEXT("Material'/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial'"));
-	if (basicMaterial.Succeeded()) {
-		cylinder->SetMaterial(0, basicMaterial.Object);
-	}
-	cylinder->SetRelativeScale3D(FVector(0.25, 0.25, 0.25));
-	
+  // Creates the cylinder of the actual LiDAR sensors
+  UStaticMeshComponent* cylinder = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Cylinder"));
+  cylinder->SetupAttachment(RootComponent);
+  // Setup Static Mesh
+  static ConstructorHelpers::FObjectFinder<UStaticMesh>
+    cylinderMesh(TEXT("StaticMesh'/Engine/BasicShapes/Cylinder.Cylinder'"));
+  if (cylinderMesh.Succeeded())
+  {
+    cylinder->SetStaticMesh(cylinderMesh.Object);
+    // Turn off collision, otherwise the Husky becomes Airborne!
+    cylinder->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    cylinder->SetEnableGravity(false);
+    //cylinder->SetSimulatePhysics(false);
+    cylinder->SetCollisionResponseToChannel(ECollisionChannel::ECC_Visibility, ECollisionResponse::ECR_Ignore);
+    cylinder->SetCollisionResponseToChannel(ECollisionChannel::ECC_Camera, ECollisionResponse::ECR_Ignore);
+  }
+  // Setup Material for Static Mesh
+  static ConstructorHelpers::FObjectFinder<UMaterial>
+    basicMaterial(TEXT("Material'/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial'"));
+  if (basicMaterial.Succeeded())
+  {
+    cylinder->SetMaterial(0, basicMaterial.Object);
+  }
+  cylinder->SetRelativeScale3D(FVector(0.25, 0.25, 0.25));
+  
+  // Creates the start trace arrow
+  start_trace_ = CreateDefaultSubobject<UArrowComponent>(TEXT("Start Trace Location"));
+  start_trace_->SetupAttachment(RootComponent);
+  start_trace_->SetRelativeLocation(FVector(0.0, 0.0, 0.0));
+  start_trace_->SetHiddenInGame(true);
 
-	// Creates the start trace arrow
-	startTrace = CreateDefaultSubobject<UArrowComponent>(TEXT("Start Trace Location"));
-	startTrace->SetupAttachment(RootComponent);
-	startTrace->SetRelativeLocation(FVector(0.0, 0.0, 0.0));
-	startTrace->SetHiddenInGame(true);
+  // Creates the end trace arrow
+  end_trace_ = CreateDefaultSubobject<UArrowComponent>(TEXT("End Trace Location"));
+  end_trace_->SetupAttachment(RootComponent);
+  end_trace_->SetRelativeLocation(FVector(0.0, 0.0, 0.0));
+  end_trace_->SetHiddenInGame(true);
 
-	// Creates the end trace arrow
-	endTrace = CreateDefaultSubobject<UArrowComponent>(TEXT("End Trace Location"));
-	endTrace->SetupAttachment(RootComponent);
-	endTrace->SetRelativeLocation(FVector(0.0, 0.0, 0.0));
-	endTrace->SetHiddenInGame(true);
-
-	// RNGs for noise generation
-	genx = std::ranlux24(rd());
-	geny = std::ranlux24(rd());
-	genz = std::ranlux24(rd());
+  // RNGs for noise generation
+  gen_x_ = std::ranlux24(rd_());
+  gen_y_ = std::ranlux24(rd_());
+  gen_z_ = std::ranlux24(rd_());
 }
 
 // Called when the game starts or when spawned
-void ALidar::BeginPlay() {
-	Super::BeginPlay();
-	
-	// Set the starting rotation
-	startingRotation = RootComponent->RelativeRotation;
-	
-	// Just a sanity check....
-	if(scanStartAngle > scanEndAngle){
-		float temp = scanStartAngle;
-		scanStartAngle = scanEndAngle;
-		scanEndAngle = temp;
-	}
-	
-	startingRotation.Yaw = scanStartAngle;
+void ALidar::BeginPlay()
+{
+  Super::BeginPlay();
+  
+  // Set the starting rotation
+  starting_rotation_ = RootComponent->RelativeRotation;
+  
+  // Just a sanity check....
+  if(scan_start_angle_ > scan_end_angle_)
+  {
+    float temp = scan_start_angle_;
+    scan_start_angle_ = scan_end_angle_;
+    scan_end_angle_ = temp;
+  }
+  
+  starting_rotation_.Yaw = scan_start_angle_;
 
-	// Calculate the End Arrow offset
-	FVector endTraceLocation = endTrace->RelativeLocation;
-	endTraceLocation.X += (distance * 100);
-	endTrace->AddLocalOffset(endTraceLocation, false, nullptr, ETeleportType::TeleportPhysics);
+  // Calculate the End Arrow offset
+  FVector endTraceLocation = end_trace_->RelativeLocation;
+  endTraceLocation.X += (distance_ * 100);
+  end_trace_->AddLocalOffset(endTraceLocation, false, nullptr, ETeleportType::TeleportPhysics);
 
-	// --- CALCULATING CHANNEL HEIGHT OFFSETS ---
-	float channelAngle = verticalFOV / (numChannels - 1);
-	float _vertAngle = channelAngle / 2.0;
+  // --- CALCULATING CHANNEL HEIGHT OFFSETS ---
+  float channelAngle = vertical_FOV_ / (num_channels_ - 1);
+  float _vertAngle = channelAngle / 2.0;
 
-	// Channels above the center
-	for (int i = 1; i <= numChannels / 2; i++) {
-		heightOffsets.Add(calculateHeight(i * channelAngle - _vertAngle + vertAngleOffset));
-	}
+  // Channels above the center
+  for (int i = 1; i <= num_channels_ / 2; i++)
+  {
+    height_offsets_.Add(calculateHeight(i * channelAngle - _vertAngle + vert_angle_offset_));
+  }
 
-	// Center channel
-	heightOffsets.Add(calculateHeight(_vertAngle * -1 + vertAngleOffset));
+  // Center channel
+  height_offsets_.Add(calculateHeight(_vertAngle * -1 + vert_angle_offset_));
 
-	// Channels below the center
-	for (int i = 1; i <= numChannels / 2 - 1; i++) {
-		heightOffsets.Add(calculateHeight(i * channelAngle * -1 - _vertAngle + vertAngleOffset));
-	}
+  // Channels below the center
+  for (int i = 1; i <= num_channels_ / 2 - 1; i++)
+  {
+    height_offsets_.Add(calculateHeight(i * channelAngle * -1 - _vertAngle + vert_angle_offset_));
+  }
 
-	// Distribution for noise
-	// Placed here so we can get the value from the editor, if it differs from the default
-	noiseDist = std::normal_distribution<float>(0.0f, noiseSTDDev);
+  // Distribution for noise
+  // Placed here so we can get the value from the editor, if it differs from the default
+  noise_dist_ = std::normal_distribution<float>(0.0f, noise_std_dev_);
 
-	// Add the parent of the LIDAR to the ignore list so the Line Traces ignore this actor
-	toIgnore.Add(RootComponent->GetAttachParent()->GetOwner());
+  // Add the parent of the LIDAR to the ignore list so the Line Traces ignore this actor
+  to_ignore_.Add(RootComponent->GetAttachParent()->GetOwner());
 }
 
 // We only need this function if we are in the editor
 #if WITH_EDITOR
 // Make sure we reset the distribution if we change the stddev
-void ALidar::PostEditChangeProperty(struct FPropertyChangedEvent &Event) {
-	if (Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(ALidar, noiseSTDDev)) {
-		noiseDist = std::normal_distribution<float>(0.0f, noiseSTDDev);
-	} else if (Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(ALidar, scanStartAngle) && scanStartAngle > scanEndAngle) {
-		scanStartAngle = scanEndAngle - 1.0F;
-		if (scanStartAngle < -179.9F) {
-			scanStartAngle = -179.9F;
-		}
-	} else if (Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(ALidar, scanStartAngle) && scanEndAngle < scanStartAngle) {
-		scanEndAngle = scanStartAngle + 1.0F;
-		if (scanEndAngle > 179.9F) {
-			scanEndAngle = 179.9F;
-		}
-	}
-	Super::PostEditChangeProperty(Event);
+void ALidar::PostEditChangeProperty(struct FPropertyChangedEvent &Event)
+{
+  if (Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(ALidar, noise_std_dev_))
+  {
+    noise_dist_ = std::normal_distribution<float>(0.0f, noise_std_dev_);
+  }
+  else if (Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(ALidar, scan_start_angle_) && 
+    scan_start_angle_ > scan_end_angle_)
+  {
+    scan_start_angle_ = scan_end_angle_ - 1.0F;
+    if (scan_start_angle_ < -179.9F)
+    {
+      scan_start_angle_ = -179.9F;
+    }
+  }
+  else if (Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(ALidar, scan_start_angle_) &&
+    scan_end_angle_ < scan_start_angle_)
+  {
+    scan_end_angle_ = scan_start_angle_ + 1.0F;
+    if (scan_end_angle_ > 179.9F)
+    {
+      scan_end_angle_ = 179.9F;
+    }
+  }
+  Super::PostEditChangeProperty(Event);
 }
 #endif // WITH_EDITOR
 
 // Called every frame
-void ALidar::Tick(float DeltaTime) {
-	Super::Tick(DeltaTime);
+void ALidar::Tick(float DeltaTime)
+{
+  Super::Tick(DeltaTime);
 }
 
-void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfectPoints, FTransform worldToMapTF,FTransform &mapToCurrentTF) {
-	// Setup for our Ray Casts
-	points.Empty(); // Start by making sure the points array is empty to start. (It should be, but can't hurt)
-	perfectPoints.Empty();
-	FRotator eachRot(0.0, hAnglePerSample, 0.0); // Constant rotator for rotating our LiDAR
-	FHitResult result; // The result of our Line Trace will be stored here
-	static FVector forwardNormal = FVector::ForwardVector.GetSafeNormal();
+void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfect_points, FTransform world_to_map_tf,
+  FTransform &map_to_current_tf)
+{
+  // Setup for our Ray Casts
+  points.Empty(); // Start by making sure the points array is empty to start. (It should be, but can't hurt)
+  perfect_points.Empty();
+  FRotator each_rot(0.0, h_angle_per_sample_, 0.0); // Constant rotator for rotating our LiDAR
+  FHitResult result; // The result of our Line Trace will be stored here
+  static FVector forward_normel = FVector::ForwardVector.GetSafeNormal();
 
-	// Move the points returned from LineTrace to be in our LIDAR frame
-	FTransform tempT = RootComponent->GetAttachParent()->GetAttachParent()->GetComponentTransform();
-	FTransform baseLinkTf = RootComponent->GetAttachParent()->GetAttachParent()->GetAttachParent()->GetComponentTransform();
+  // Move the points returned from LineTrace to be in our LIDAR frame
+  FTransform temp_T = RootComponent->GetAttachParent()->GetAttachParent()->GetComponentTransform();
+  FTransform base_link_tf =
+    RootComponent->GetAttachParent()->GetAttachParent()->GetAttachParent()->GetComponentTransform();
 
-	// Create a transform from the center of the scan to the origin
-	FQuat temp = FQuat(FRotator(tempT.GetRotation().Rotator().Pitch,-tempT.GetRotation().Rotator().Yaw,-tempT.GetRotation().Rotator().Roll));
-	FTransform baseLinkToVLP = FTransform(temp);
-	mapToCurrentTF = baseLinkToVLP * FTransform(worldToMapTF.TransformPosition(tempT.GetTranslation()));
-	
-	RootComponent->AddLocalRotation(eachRot); // Do the first one manually
-	for (; RootComponent->RelativeRotation.Yaw < scanEndAngle; RootComponent->AddLocalRotation(eachRot)) {
-		// Make the Ray Casts
-		for (float offset : heightOffsets) {
-			// Make the cast itself!
-			UKismetSystemLibrary::LineTraceSingle(this, startTrace->GetComponentLocation(), endTrace->GetComponentLocation() + FVector(0.0, 0.0, offset), UEngineTypes::ConvertToTraceType(ECC_Visibility), false, toIgnore, EDrawDebugTrace::Type::None, result, true);
-			if (!result.Location.Equals(FVector::ZeroVector)) {
-				FVector noise(noiseDist(genx), noiseDist(geny), noiseDist(genz));
-				
-				FVector localLoc = tempT.InverseTransformPosition(result.Location)/100;
-				localLoc = localLoc.RotateAngleAxis(180.0f, forwardNormal) + noise;
+  // Create a transform from the center of the scan to the origin
+  FQuat temp = FQuat(FRotator(temp_T.GetRotation().Rotator().Pitch, -temp_T.GetRotation().Rotator().Yaw,
+    -temp_T.GetRotation().Rotator().Roll));
+  FTransform base_link_to_vlp = FTransform(temp);
+  map_to_current_tf = base_link_to_vlp * FTransform(world_to_map_tf.TransformPosition(temp_T.GetTranslation()));
+  
+  RootComponent->AddLocalRotation(each_rot); // Do the first one manually
+  for (; RootComponent->RelativeRotation.Yaw < scan_end_angle_; RootComponent->AddLocalRotation(each_rot))
+  {
+    // Make the Ray Casts
+    for (float offset : height_offsets_)
+    {
+      // Make the cast itself!
+      UKismetSystemLibrary::LineTraceSingle(this, start_trace_->GetComponentLocation(),
+        end_trace_->GetComponentLocation() + FVector(0.0, 0.0, offset),
+        UEngineTypes::ConvertToTraceType(ECC_Visibility), false, to_ignore_, EDrawDebugTrace::Type::None, result,
+        true);
 
-				points.Add(localLoc.X);
-				points.Add(localLoc.Y);
-				points.Add(-localLoc.Z);
-				
-				// Now output point cloud in the map frame to produce a perfect point cloud.
-				FVector idealPoints = worldToMapTF.TransformPosition(result.Location)/100;
-				idealPoints = idealPoints.RotateAngleAxis(180.0f, forwardNormal) + noise;
-				
-				perfectPoints.Add(idealPoints.X);
-				perfectPoints.Add(idealPoints.Y);
-				perfectPoints.Add(-idealPoints.Z);
-			}
-		}
-	}
+      if (!result.Location.Equals(FVector::ZeroVector))
+      {
+        FVector noise(noise_dist_(gen_x_), noise_dist_(gen_y_), noise_dist_(gen_z_));
+        
+        FVector local_loc = temp_T.InverseTransformPosition(result.Location)/100;
+        local_loc = local_loc.RotateAngleAxis(180.0f, forward_normel) + noise;
 
-	// A full sweep has been done
-	RootComponent->SetRelativeRotation(startingRotation);
+        points.Add(local_loc.X);
+        points.Add(local_loc.Y);
+        points.Add(-local_loc.Z);
+        
+        // Now output point cloud in the map frame to produce a perfect point cloud.
+        FVector ideal_points = world_to_map_tf.TransformPosition(result.Location)/100;
+        ideal_points = ideal_points.RotateAngleAxis(180.0f, forward_normel) + noise;
+        
+        perfect_points.Add(ideal_points.X);
+        perfect_points.Add(ideal_points.Y);
+        perfect_points.Add(-ideal_points.Z);
+      }
+    }
+  }
+
+  // A full sweep has been done
+  RootComponent->SetRelativeRotation(starting_rotation_);
 }
 
 // Small performance boost in startup when inlined
-FORCEINLINE float ALidar::calculateHeight(float angle) {
-	// DegTan is inlined to FMath::Tan with a degrees to radians conversion
-	return UKismetMathLibrary::DegTan(angle) * distance * 100 ; // UU (cm) to m
+FORCEINLINE float ALidar::calculateHeight(float angle)
+{
+  // DegTan is inlined to FMath::Tan with a degrees to radians conversion
+  return UKismetMathLibrary::DegTan(angle) * distance_ * 100 ; // UU (cm) to m
 }
 
