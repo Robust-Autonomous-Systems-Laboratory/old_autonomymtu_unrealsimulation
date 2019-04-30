@@ -178,10 +178,10 @@ AHusky::AHusky()
 
   // Load in the Engine Torque Curve now for later use
   static ConstructorHelpers::FObjectFinder<UCurveFloat>
-    engine_torque_curve_finder(TEXT("CurveFloat'/Game/Husky/Blueprints/engineTorqueCurve.engineTorqueCurve'"));
-  if (engine_torque_curve_finder.Succeeded())
+    wheel_torque_curve_finder(TEXT("CurveFloat'/Game/Husky/Blueprints/wheelTorqueCurve.wheelTorqueCurve'"));
+  if (wheel_torque_curve_finder.Succeeded())
   {
-    engine_torque_curve_ = engine_torque_curve_finder.Object;
+    wheel_torque_curve_ = wheel_torque_curve_finder.Object;
   }
 }
 
@@ -319,9 +319,9 @@ void AHusky::Tick(float DeltaTime)
   Super::Tick(DeltaTime);
 
   // Set the new engine torque
-  if (engine_torque_curve_ != nullptr)
+  if (wheel_torque_curve_ != nullptr)
   {
-    engine_torque_ = engine_torque_curve_->GetFloatValue(rpm_) * current_gain_;
+    engine_torque_ = wheel_torque_curve_->GetFloatValue(rpm_) * current_gain_;
   }
   
   // RPM Control

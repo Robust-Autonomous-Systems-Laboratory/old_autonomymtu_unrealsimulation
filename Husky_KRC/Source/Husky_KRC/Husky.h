@@ -74,7 +74,7 @@ public:
     ClampMin="0.0"))
   float drive_update_freq_;
 
-  // Sets the multiplier used when calculating Engine Torque.
+  // Sets the multiplier used when calculating Wheel Torque.
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Current Gain", ClampMin="0.0"))
   float current_gain_;
 
@@ -149,7 +149,7 @@ private:
   FTransform init_inv_trans_;
   float engine_torque_;
   UPROPERTY()
-  UCurveFloat* engine_torque_curve_;
+  UCurveFloat* wheel_torque_curve_;
   float rpm_;
   bool is_accelerating_;
   FVector linear_, angular_, linear_V_, angular_V_;
