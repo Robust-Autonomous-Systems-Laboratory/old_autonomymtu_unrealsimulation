@@ -22,81 +22,71 @@
 #include "ROS_actor.generated.h"
 
 // Creates our Twist Message Dispatcher Struct
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnTwistMsgDispatched, const FVector&, Linear, const FVector&, Angular);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnTwistMsgDispatched, const FVector&, linear, const FVector&, angular);
 
 UCLASS()
-class HUSKY_KRC_API AROS_actor : public AActor {
+class HUSKY_KRC_API ARosActor : public AActor 
+{
 	GENERATED_BODY()
 	
 public:
-	// pointCloud2 publisher. Data port expects vector in x,y,z order concatenated.
-	UFUNCTION(BlueprintCallable, Category="pointCloud2 Publisher")
-	virtual void pointCloud2Msg(const float &data, FString frame_id, int32 cloudSize, int32 cloudSeq);
-	
-	// Second pointCloud2 publisher. Data port expects vector in x,y,z order concatenated.
-	UFUNCTION(BlueprintCallable, Category="second pointCloud2 Publisher")	
-	virtual void pointCloud2MsgSecond(const float &data, FString frame_id, int32 cloudSize, int32 cloudSeq);
-	
 	// Activate our Twist Subscriber Function
 	UFUNCTION(BlueprintCallable, Category="Twist Subscriber")
 	virtual void twistMsgSub();
+
+	// pointCloud2 publisher. Data port expects vector in x,y,z order concatenated.
+	UFUNCTION(BlueprintCallable, Category="pointCloud2 Publisher")
+	virtual void pointCloud2Msg(const float &data, FString frame_id, int32 cloud_size, int32 cloud_seq);
 	
+	// Transform publisher, current publishing reference point cloud transforms
 	UFUNCTION(BlueprintCallable, Category="TF2 Publisher")
-	virtual void tf2Msg(FTransform ptCldTransform, FString frame_id, int32 msgSeq);
+	virtual void tf2Msg(FTransform pt_cld_transform, FString frame_id, int32 msg_seq);
 
-	// GPS position publisher. X Y Z position in FVector
+	// "GPS" position publisher. X Y Z position in FVector
 	UFUNCTION(BlueprintCallable, Category="GPS position Publisher")	
-	virtual void gpsOdomMsg(const FVector &position, FString frame_id, int32 msgSeq);
+	virtual void gpsOdomMsg(const FVector &position, FString frame_id, int32 msg_seq);
 	
-	// Wheel Odometery publisher
+	// Wheel Odometry publisher
 	UFUNCTION(BlueprintCallable, Category="Wheel odom Publisher")	
-	virtual void wheelOdomMsg(const float direction, const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, const float &dt, FVector &angularV, FVector &linearV, FString frame_id, int32 msgSeq);
+	virtual void wheelOdomMsg(const float direction, const FVector &position, const FRotator &orientation, const FVector &linear_twist, const FVector &angular_twist, const float &dt, FVector &angular_vel, FVector &linear_vel, FString frame_id, int32 msg_seq);
 	
-	// Perfect Odometery publisher
-	UFUNCTION(BlueprintCallable, Category="Perfect odom Publisher")	
-	virtual void perfectOdomMsg(const FVector &position, const FRotator &orientation, const FVector &linearT, const FVector &angularT, FString frame_id, int32 msgSeq);
-
 	// IMU message publisher function
 	UFUNCTION(BlueprintCallable, Category="IMU msg Publisher")		
-	virtual void imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient, FString frame_id, int32 msgSeq);
+	virtual void imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient, FString frame_id, int32 msg_seq);
 		
 	// Sets default values for this actor's properties
-	AROS_actor();
+	ARosActor();
 	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 	
 	// Twist Topic name
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="Twist Subscriber Topic")
-	FString twistSubTopicName;
-	
-	// IMU Topic name
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="IMU Publish Topic")
-	FString imuPubTopicName;
-	
-	// TF Topic name
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="TF Publish Topic")
-	FString tf2PubTopicName;
+	FString twist_sub_topic_name;
 	
 	// Point Cloud Publisher Name
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="Point Cloud Publish Topic")
-	FString ptcld2PubName;
+	FString pt_cld2_pub_name;
+	
+	// TF Topic name
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="TF Publish Topic")
+	FString tf2_pub_topic_name;
 	
 	// GPS Odom Publisher Name
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="GPS odom Publish Topic")
-	FString gpsPubName;
+	FString gps_pub_name;
 	
 	// Wheel Odom Publisher Name
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="Wheel odom Publish Topic")
-	FString wheelPubName;
+	FString wheel_pub_name;
 	
-	// Perfect Point Cloud Publisher Name
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="Perfect Point Cloud Publish Topic")	
-	FString ptcld2SecondPubName;
+	// IMU Topic name
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ROSCOM", DisplayName="IMU Publish Topic")
+	FString imu_pub_topic_name;
 
 	// Delegate for twist messages
 	UPROPERTY(BlueprintAssignable, Category="ROSCOM", meta=(DisplayName="Twist Message Dispatcher"))
-	FOnTwistMsgDispatched twistMsgDispatcher;
+	FOnTwistMsgDispatched twist_msg_dispatcher;
 
 protected:
 	// Called when the game starts or when spawned
@@ -110,35 +100,29 @@ private:
 	// These need to be property'd so that they don't get garbage collected
 	// https://github.com/code-iai/ROSIntegration/issues/32
 	UPROPERTY()
-	UTopic* TwistTopic;
+	UTopic* twist_topic;
 
 	UPROPERTY()
-	UTopic* ImuTopic;
+	UTopic* imu_topic;
 	
 	UPROPERTY()
-	UTopic* Tf2Topic;
+	UTopic* tf2_topic;
 	
 	UPROPERTY()
-	UTopic* ClockTopic;
+	UTopic* clock_topic;
 	
 	UPROPERTY()
-	UTopic *PtCld2Topic;
+	UTopic *pt_cld2_topic;
 	
 	UPROPERTY()
-	UTopic *PtCld2SecondTopic;
+	UTopic *gps_topic;
 	
 	UPROPERTY()
-	UTopic *GpsTopic;
+	UTopic *wheel_odom_topic;
 	
 	UPROPERTY()
-	UTopic *WheelOdomTopic;
+	FVector old_position;
 	
 	UPROPERTY()
-	UTopic *PerfectOdomTopic;
-	
-	UPROPERTY()
-	FVector oldPosition;
-	
-	UPROPERTY()
-	FRotator oldOrientation;
+	FRotator old_orientation;
 };

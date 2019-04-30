@@ -7,18 +7,18 @@
 * If not, you can obtain a copy at https://opensource.org/licenses/MIT
 */
 
-#include "ReadWriteFile.h"
+#include "read_write_file.h"
 #include "FileHelper.h"
 #include "Paths.h"
 
-bool UReadWriteFile::LoadText(FString FileName, FString& SaveText)
+bool UReadWriteFile::loadText(FString file_name, FString& save_text)
 {
-	return FFileHelper::LoadFileToString(SaveText, *(FPaths::GameDir() + FileName));
+	return FFileHelper::LoadFileToString(save_text, *(FPaths::ProjectDir() + file_name));
 }
 
-bool UReadWriteFile::SaveText(FString SaveText, FString FileName)
+bool UReadWriteFile::saveText(FString save_text, FString file_name)
 {
-	return FFileHelper::SaveStringToFile(SaveText, *(FPaths::GameDir() + FileName));
+	return FFileHelper::SaveStringToFile(save_text, *(FPaths::ProjectDir() + file_name));
 }
 
 

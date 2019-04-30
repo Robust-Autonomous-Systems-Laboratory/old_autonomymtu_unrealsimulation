@@ -23,9 +23,9 @@ class HUSKY_KRC_API UReadWriteFile : public UBlueprintFunctionLibrary
 
 	// Create the Blueprint callable buttons/stuff's
 	UFUNCTION(BlueprintPure, Category = "FileI/O", meta = (Keywords = "Load Text"))
-		static bool LoadText(FString FileName, FString& SaveText);
+	static bool loadText(FString file_name, FString& save_text);
 
 	UFUNCTION(BlueprintCallable, Category = "FileI/O", meta = (Keywords = "Save Text"))
-		static bool SaveText(FString SaveText, FString FileName);
+	static bool saveText(FString save_text, FString file_name);
 	
 };
