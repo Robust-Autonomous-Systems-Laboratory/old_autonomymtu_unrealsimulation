@@ -24,9 +24,7 @@ Note: For the first time if the project does not build:
 5. Once the Unreal simulation is launched, navigate to Content/ROS_Communication  
 6. Set the ROSBridge Server host according to the IP address of the Ubuntu machine   
 ![ROSBridge Server host](Documentation/gameInstance.JPG)  
-7. On the Ubuntu machine: sudo apt-get install ros-kinetic-rosbridge-suite  
-8. roslaunch rosbridge_server rosbridge_tcp.launch bson_only_mode:=True  
-9. Publish to the /cmd_vel topic in ROS to drive the Husky, run: rostopic list to subscribe to any topic  
+7. Navigate to simulationUnreal\Ros_files\README.md for ROS instructions
   
 ## Coding style
 For any changes try to follow the ROS style guidelines found below:  
