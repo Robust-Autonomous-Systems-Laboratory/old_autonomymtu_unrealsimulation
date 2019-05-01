@@ -8,6 +8,7 @@ https://www.mtu.edu/krc/
 ##	Simulation requirements  
 1. Make sure you have Unreal Engine version 4.20.3 installed. https://www.unrealengine.com/en-US/download  
 2. Visual Studio 2017 also needs to be installed if on Windows: https://visualstudio.microsoft.com/downloads/  
+3. Make sure you do a recursive clone in order to get the ROSIntegration Plugin or update after a clone with: ```git submodule update --init --recursive```  
   
 ## Launch/Run project  
 1. Clone the project at: https://bitbucket.org/prometheusborealis/simulationunreal/src/master/  
