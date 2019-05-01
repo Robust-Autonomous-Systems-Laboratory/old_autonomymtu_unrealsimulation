@@ -4,6 +4,8 @@ This simulation setup is a project based upon the Unreal game engine tied into R
   
 The ground mesh area/test area is the Keweenaw Research Center (KRC) off-road autonomy area.  
 https://www.mtu.edu/krc/  
+### Note: The entire mesh is not visualized in the editor currently but can easily be added. It is located in: Husky_KRC\Content\KRCCourse\*  
+Just include any mesh piece you want and set the origin to 0,0,0  
     
 ##	Simulation requirements  
 1. Make sure you have Unreal Engine version 4.20.3 installed. https://www.unrealengine.com/en-US/download  
