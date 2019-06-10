@@ -21,8 +21,9 @@
 // Creates our Twist Message Dispatcher Struct
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnTwistMsgDispatched, const FVector&, linear, const FVector&, angular);
 
-UCLASS()
-class HUSKY_KRC_API ARosActor : public AActor 
+// TODO: Remove eventually, after we verify that I haven't broken everything.
+UCLASS(Deprecated)
+class HUSKY_KRC_API ADEPRECATED_RosActor : public AActor
 {
   GENERATED_BODY()
   
@@ -55,7 +56,7 @@ public:
     int32 msg_seq);
     
   // Sets default values for this actor's properties
-  ARosActor();
+  ADEPRECATED_RosActor();
   
   // Called every frame
   virtual void Tick(float DeltaTime) override;

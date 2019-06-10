@@ -19,13 +19,15 @@
 #include "Engine/StaticMesh.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "PhysicsEngine/PhysicsConstraintComponent.h"
+#include "ROSIntegration/Classes/RI/Topic.h"
 #include "Templates/SubclassOf.h"
 #include "Lidar.h"
 #include "ROS_actor.h"
 #include "Husky.generated.h"
 
 UCLASS()
-class HUSKY_KRC_API AHusky : public APawn {
+class HUSKY_KRC_API AHusky : public APawn
+{
   GENERATED_BODY()
   
 public:
@@ -47,6 +49,15 @@ public:
 
   // Called to bind functionality to input
   virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
+
+  // ROS Stuff
+  // pointCloud2 publisher. Data port expects vector in x,y,z order concatenated.
+  UFUNCTION(BlueprintCallable, Category="Husky|ROS", meta=(DisplayName="Publish PointCloud2 Msg"))
+  void pointCloud2Msg(const float &data, FString frame_id, int32 cloud_size, int32 cloud_seq);
+
+  // Transform publisher, current publishing reference point cloud transforms
+  UFUNCTION(BlueprintCallable, Category="Husky|ROS", meta=(DisplayName="Publish TF2 Msg"))
+  void tf2Msg(FTransform pt_cld_transform, FString frame_id, int32 msg_seq);
 
   // Exposing these components to allow them to be accessed in Blueprints
 
@@ -103,12 +114,43 @@ public:
   float rot_std_dev_;
 
   // Which C++/Blueprint class to use for the Lidar sub-actor.
-  UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky|Child Actors", meta=(DisplayName="Lidar Blueprint"))
+  UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Lidar Blueprint"))
   TSubclassOf<ALidar> lidar_class_;
 
-  // Which C++/Blueprint class to use for the ROS Communicator sub-actor.
-  UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky|Child Actors", meta=(DisplayName="ROS Comm Blueprint"))
-  TSubclassOf<ARosActor> ros_comm_class_;
+  // ROS Stuff
+  // Twist Topic name
+  UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky|ROS", meta=(DisplayName="Twist Subscriber Topic"))
+  FString twist_sub_topic_name_;
+
+  // Point Cloud Publisher Name
+  UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky|ROS", meta=(DisplayName="Point Cloud Publish Topic"))
+  FString pt_cld2_pub_name_;
+
+  // TF Topic name
+  UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky|ROS", meta=(DisplayName="TF Publish Topic"))
+  FString tf2_pub_topic_name_;
+
+  // GPS Odom Publisher Name
+  UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky|ROS", meta=(DisplayName="GPS odom Publish Topic"))
+  FString gps_pub_name_;
+
+  // Wheel Odom Publisher Name
+  UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky|ROS", meta=(DisplayName="Wheel odom Publish Topic"))
+  FString wheel_pub_name_;
+
+  // IMU Topic name
+  UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky|ROS", meta=(DisplayName="IMU Publish Topic"))
+  FString imu_pub_topic_name_;
+
+  // Sets the frequency for how often an IMU msg is sent over ROS (Hz).
+  UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky|ROS", meta=(DisplayName="IMU Publish Rate",
+    ClampMin = "0.0"))
+  float imu_pub_rate_;
+
+  // Sets the frequency for how often a GPS odometry msg is sent over ROS (Hz).
+  UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky|ROS", meta=(DisplayName="GPS odom Publish Rate",
+    ClampMin = "0.0"))
+  float gps_pub_rate_;
 
 private:
   // Helper method for setting up the wheels
@@ -128,10 +170,6 @@ private:
   void handleOdomMsg();
   UFUNCTION()
   void clearTwstValues();
-  
-  // Callback for Twist Message Received
-  UFUNCTION()
-  void onTwist(const FVector& linear, const FVector& angular);
 
   // All the components
   // base_link will be RootComponent
@@ -140,10 +178,38 @@ private:
   UStaticMeshComponent* top_chassis_, *wheel_FL_, *wheel_FR_, *wheel_RL_, *wheel_RR_, *front_bumper_, *rear_bumper_;
   UStaticMeshComponent* top_plate_, *top_frame_, *vlp_, *emlid_;
   UPhysicsConstraintComponent* wheel_phys_FL_, *wheel_phys_FR_, *wheel_phys_RL_, *wheel_phys_RR_;
-  UChildActorComponent* vlp_16_, *ros_comm_;
+  UChildActorComponent* vlp_16_;
 
   // Our Timelines
-  FTimeline cmd_vel_, clr_cmd_vel_;
+  FTimeline cmd_vel_, clr_cmd_vel_, imu_pub_line_, gps_pub_line_;
+
+  // ROS Stuff
+  // Callback for ROS time publishing
+  void pubClock(ELevelTick tick_type, float dt);
+
+  // Callback for timelines for publishing imu and gps odom msgs
+  UFUNCTION()
+  void pubImuMsg();
+  UFUNCTION()
+  void pubGpsOdomMsg();
+
+  // Topics for subscribers!
+  // These need to be property'd so that they don't get garbage collected
+  // https://github.com/code-iai/ROSIntegration/issues/32
+  UPROPERTY()
+  UTopic* twist_topic_;
+  UPROPERTY()
+  UTopic* imu_topic_;
+  UPROPERTY()
+  UTopic* tf2_topic_;
+  UPROPERTY()
+  UTopic* clock_topic_;
+  UPROPERTY()
+  UTopic* pt_cld2_topic_;
+  UPROPERTY()
+  UTopic* gps_topic_;
+  UPROPERTY()
+  UTopic* wheel_odom_topic_;
 
   // Other internal variables we use
   FTransform init_inv_trans_;
@@ -153,5 +219,10 @@ private:
   float rpm_;
   bool is_accelerating_;
   FVector linear_, angular_, linear_V_, angular_V_;
-  float old_time_;
+  float old_time_, old_time_2_;
+  // ROS Stuff
+  UPROPERTY()
+  FVector old_position_;
+  UPROPERTY()
+  FQuat old_orientation_;
 };

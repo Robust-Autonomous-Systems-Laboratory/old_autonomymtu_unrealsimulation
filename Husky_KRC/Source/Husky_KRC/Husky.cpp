@@ -9,14 +9,38 @@
 
 #include "Husky.h"
 #include "ConstructorHelpers.h"
+#include "ROSIntegration/Classes/ROSIntegrationGameInstance.h"
+#include "ROSIntegration/Public/rosgraph_msgs/Clock.h"
+#include "ROSIntegration/Public/sensor_msgs/PointCloud2.h"
+#include "ROSIntegration/Public/geometry_msgs/Twist.h"
+#include "ROSIntegration/Public/nav_msgs/Odometry.h"
+#include "ROSIntegration/Public/sensor_msgs/Imu.h"
+#include "ROSIntegration/Public/tf2_msgs/TFMessage.h"
 
+// UTIL FUNCTIONS
+// To Right-Handed Coordinate System.
+// Does an in-place transformation of the input vector from Unreal's LHCS to RHCS.
+// Does a half rotation around the X-Axis, and inverts the Z value.
+void toRHCS(FVector& vec)
+{
+  static FRotator roll_half(0.0F, 0.0F, 180.0F);
+  FVector ret = roll_half.RotateVector(vec);
+  vec.X = ret.X;
+  vec.Y = ret.Y;
+  vec.Z = -ret.Z;
+}
+
+// AHUSKY
 // Sets default values
 AHusky::AHusky()
   : max_velocity_(5.0F), wheel_radius_(0.1651F), damping_(10.0F), drive_update_freq_(1.0F), engine_torque_(0.0F),
     rpm_(50.0F), current_gain_(20.0F), is_accelerating_(false), rpm_limit_(3000.0F), accel_factor_(100.0F),
-    decel_factor_(100.0F), old_time_(0.0F), pos_std_dev_(0.03F), rot_std_dev_(0.03F),
-    lidar_class_(ALidar::StaticClass()), ros_comm_class_(ARosActor::StaticClass()), linear_(ForceInit),
-    angular_(ForceInit), linear_V_(ForceInit), angular_V_(ForceInit)
+    decel_factor_(100.0F), old_time_(0.0F), old_time_2_(0.0F), pos_std_dev_(0.03F), rot_std_dev_(0.03F),
+    lidar_class_(ALidar::StaticClass()), linear_(ForceInit), angular_(ForceInit), linear_V_(ForceInit),
+    angular_V_(ForceInit), imu_pub_topic_name_(TEXT("/imu/data")), pt_cld2_pub_name_(TEXT("/velodyne_points")),
+    gps_pub_name_(TEXT("/odometry/gps")), wheel_pub_name_(TEXT("/husky_velocity_controller/odom")),
+    twist_sub_topic_name_(TEXT("/cmd_vel")), tf2_pub_topic_name_(TEXT("/tf")), imu_pub_rate_(10.0F),
+    gps_pub_rate_(1.0F)
 {
   // Set this pawn to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
   PrimaryActorTick.bCanEverTick = true;
@@ -170,12 +194,6 @@ AHusky::AHusky()
     emlid_->SetStaticMesh(emlid_mesh.Object);
   }
 
-  // ROS Comm Actor
-  ros_comm_ = CreateDefaultSubobject<UChildActorComponent>(TEXT("ROSComm"));
-  ros_comm_->SetupAttachment(RootComponent);
-  ros_comm_->SetChildActorClass(ros_comm_class_);
-  ros_comm_->SetVisibility(false);
-
   // Load in the Engine Torque Curve now for later use
   static ConstructorHelpers::FObjectFinder<UCurveFloat>
     wheel_torque_curve_finder(TEXT("CurveFloat'/Game/Husky/Blueprints/wheelTorqueCurve.wheelTorqueCurve'"));
@@ -269,8 +287,71 @@ void AHusky::BeginPlay()
   clear_vars_timer.BindUFunction(this, TEXT("clearTwstValues"));
   clr_cmd_vel_.AddEvent(0.5F, clear_vars_timer);
 
-  // Bind our function to the Twist Message Dispatcher, so we get the twist messages.
-  ((ARosActor*)ros_comm_->GetChildActor())->twist_msg_dispatcher_.AddDynamic(this, &AHusky::onTwist);
+  // ----- START ROS INTEGRATION CODE -----
+  // Setup timeline for IMU & GPS Odom msgs
+  FOnTimelineEvent imu_event, gps_event;
+
+  imu_pub_line_.SetTimelineLengthMode(ETimelineLengthMode::TL_LastKeyFrame);
+  imu_pub_line_.SetLooping(true);
+  imu_event.BindUFunction(this, TEXT("pubImuMsg"));
+  imu_pub_line_.AddEvent(1.0F, imu_event);
+  imu_pub_line_.SetPlayRate(imu_pub_rate_);
+  imu_pub_line_.Play();
+
+  gps_pub_line_.SetTimelineLengthMode(ETimelineLengthMode::TL_LastKeyFrame);
+  gps_pub_line_.SetLooping(true);
+  gps_event.BindUFunction(this, TEXT("pubGpsOdomMsg"));
+  gps_pub_line_.AddEvent(1.0F, imu_event);
+  gps_pub_line_.SetPlayRate(imu_pub_rate_);
+  gps_pub_line_.Play();
+
+  // Make sure our system clock keeps clicking along
+  FROSTime::SetUseSimTime(false);
+  FWorldDelegates::OnWorldTickStart.AddUObject(this, &AHusky::pubClock);
+
+  // Get the ROS game instance
+  UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
+  // Setup the topic
+  clock_topic_ = NewObject<UTopic>(this, UTopic::StaticClass());
+  twist_topic_ = NewObject<UTopic>(this, UTopic::StaticClass());
+  pt_cld2_topic_ = NewObject<UTopic>(this, UTopic::StaticClass());
+  imu_topic_ = NewObject<UTopic>(this, UTopic::StaticClass());
+  tf2_topic_ = NewObject<UTopic>(this, UTopic::StaticClass());
+  gps_topic_ = NewObject<UTopic>(this, UTopic::StaticClass());
+  wheel_odom_topic_ = NewObject<UTopic>(this, UTopic::StaticClass());
+
+  // Initialize all of the Topics
+  clock_topic_->Init(rosinst->ROSIntegrationCore, TEXT("/clock"), TEXT("rosgraph_msgs/Clock"), 3);
+  twist_topic_->Init(rosinst->ROSIntegrationCore, twist_sub_topic_name_, TEXT("geometry_msgs/Twist"), 5);
+  pt_cld2_topic_->Init(rosinst->ROSIntegrationCore, pt_cld2_pub_name_, TEXT("sensor_msgs/PointCloud2"), 1);
+  imu_topic_->Init(rosinst->ROSIntegrationCore, imu_pub_topic_name_, TEXT("sensor_msgs/Imu"), 1);
+  tf2_topic_->Init(rosinst->ROSIntegrationCore, tf2_pub_topic_name_, TEXT("tf2_msgs/TFMessage"), 1);
+  gps_topic_->Init(rosinst->ROSIntegrationCore, gps_pub_name_, TEXT("nav_msgs/Odometry"), 1);
+  wheel_odom_topic_->Init(rosinst->ROSIntegrationCore, wheel_pub_name_, TEXT("nav_msgs/Odometry"), 1);
+
+  // Advertise our publishers
+  clock_topic_->Advertise();
+  pt_cld2_topic_->Advertise();
+  imu_topic_->Advertise();
+  tf2_topic_->Advertise();
+  gps_topic_->Advertise();
+  wheel_odom_topic_->Advertise();
+
+  // Twist Msg Subscriber
+  // Create a std::function callback object
+  std::function<void(TSharedPtr<FROSBaseMsg>)> TwistCallback = [this](TSharedPtr<FROSBaseMsg> msg) -> void
+  {
+    auto Concrete = StaticCastSharedPtr<ROSMessages::geometry_msgs::Twist>(msg);
+    if (Concrete.IsValid())
+    {
+      this->linear_ = FVector(Concrete->linear.x, Concrete->linear.y, Concrete->linear.z);
+      this->angular_ = FVector(Concrete->angular.x, Concrete->angular.y, Concrete->angular.z);
+      this->is_accelerating_ = true;
+      this->clr_cmd_vel_.PlayFromStart(); // Start the timeline to clear these values after a little bit
+    }
+  };
+  // Subscribe to the topic
+  twist_topic_->Subscribe(TwistCallback);
 }
 
 #if WITH_EDITOR
@@ -302,11 +383,13 @@ void AHusky::PostEditChangeProperty(struct FPropertyChangedEvent &Event)
     vlp_16_->DestroyChildActor();
     vlp_16_->CreateChildActor();
   }
-  else if (prop_name == GET_MEMBER_NAME_CHECKED(AHusky, ros_comm_class_))
+  else if (prop_name == GET_MEMBER_NAME_CHECKED(AHusky, imu_pub_rate_))
   {
-    ros_comm_->SetChildActorClass(ros_comm_class_);
-    ros_comm_->DestroyChildActor();
-    ros_comm_->CreateChildActor();
+    imu_pub_line_.SetPlayRate(imu_pub_rate_);
+  }
+  else if (prop_name == GET_MEMBER_NAME_CHECKED(AHusky, gps_pub_rate_))
+  {
+    gps_pub_line_.SetPlayRate(gps_pub_rate_);
   }
 
   Super::PostEditChangeProperty(Event);
@@ -339,6 +422,92 @@ void AHusky::Tick(float DeltaTime)
   clr_cmd_vel_.TickTimeline(DeltaTime);
 }
 
+// ----- BEGIN ROS INTEGRATION STUFF -----
+// Tick to make sure our clock topic is kept published and up to date
+void AHusky::pubClock(ELevelTick tick_type, float dt)
+{
+  // send /clock topic to let everyone know what time it is...
+  TSharedPtr<ROSMessages::rosgraph_msgs::Clock> clk_msg(new ROSMessages::rosgraph_msgs::Clock(FROSTime::Now()));
+  clock_topic_->Publish(clk_msg);
+}
+
+// pointCloud2 message publisher function
+void AHusky::pointCloud2Msg(const float &data, FString frame_id, int32 cloud_size, int32 cloud_seq)
+{
+  // Create an instance of our point cloud message
+  TSharedPtr<ROSMessages::sensor_msgs::PointCloud2> pt_cld2_msg(new ROSMessages::sensor_msgs::PointCloud2());
+
+  //-------------------Message header creation and population-----------//
+
+    // Create our data fields array
+  namespace pt_cld2 = ROSMessages::sensor_msgs;
+  pt_cld2::PointCloud2::PointField pointDataField[3] = {{"x",0,pt_cld2::PointCloud2::PointField::EType::FLOAT32,1},
+                            {"y",4,pt_cld2::PointCloud2::PointField::EType::FLOAT32,1},
+                            {"z",8,pt_cld2::PointCloud2::PointField::EType::FLOAT32,1} };//,
+                            //{"intensity",16,pt_cld2::PointCloud2::PointField::EType::FLOAT32,1},
+                            //{"ring",20,pt_cld2::PointCloud2::PointField::EType::UINT16,1}};
+
+  // Data fields
+  pt_cld2_msg->fields = TArray<pt_cld2::PointCloud2::PointField>(pointDataField, 3);
+
+  // Because the size of the array passed in is x followed by y followed by z. (i.e. data is concatenated)
+  cloud_size = cloud_size / 3;
+
+  cloud_size = std::max((size_t)1, (size_t)cloud_size);
+
+  // Is the data bigendian?
+  pt_cld2_msg->is_bigendian = false;
+  // Char step size
+  pt_cld2_msg->point_step = 12;
+  pt_cld2_msg->row_step = cloud_size * (pt_cld2_msg->point_step);
+
+  // Set the height and width of the message, based on structured/unstructured
+  pt_cld2_msg->height = 1;
+  pt_cld2_msg->width = cloud_size;
+
+  // True if there are no invalid points
+  pt_cld2_msg->is_dense = false;
+
+  // Header(uint32 seq, FROSTime time, FString frame_id)
+  pt_cld2_msg->header = ROSMessages::std_msgs::Header(cloud_seq, FROSTime::Now(), frame_id);
+
+  // Now apply data
+  float *floatData = const_cast<float*>(&data);
+  pt_cld2_msg->data_ptr = reinterpret_cast<const uint8*>(floatData);
+
+  // Publish.....
+  pt_cld2_topic_->Publish(pt_cld2_msg);
+}
+
+// TF2 message Publisher
+void AHusky::tf2Msg(FTransform pt_cld_transform, FString frame_id, int32 msg_seq)
+{
+  // Create an instance of our TF2 message
+  TSharedPtr<ROSMessages::tf2_msgs::TFMessage> tf2_message(new ROSMessages::tf2_msgs::TFMessage());
+  TSharedPtr<ROSMessages::geometry_msgs::TransformStamped>
+    tf2StampMessage(new ROSMessages::geometry_msgs::TransformStamped());
+
+  //-------------------Message header creation and population-----------//
+
+  // Header(uint32 seq, FROSTime time, FString frame_id)
+  tf2StampMessage->header = ROSMessages::std_msgs::Header(msg_seq, FROSTime::Now(), frame_id);
+  static FString child_frame_id("ref_pt_cld_transform"); // Hooray, saving memory!
+  tf2StampMessage->child_frame_id = child_frame_id;
+  // Flip to right hand from UE4's left handed space
+  static FVector forward_normal = FVector::ForwardVector.GetSafeNormal();
+  FVector tf = pt_cld_transform.GetTranslation().RotateAngleAxis(180.0f, forward_normal) / 100;
+  tf2StampMessage->transform.translation = ROSMessages::geometry_msgs::Vector3(tf.X, tf.Y, -tf.Z);
+  tf2StampMessage->transform.rotation = ROSMessages::geometry_msgs::Quaternion(pt_cld_transform.GetRotation());
+
+  // Add the transform to the list
+  tf2_message->transforms.Add(*tf2StampMessage);
+
+  // Publish.....
+  tf2_topic_->Publish(tf2_message);
+}
+
+// ----- END ROS INTEGRATION STUFF -----
+
 void AHusky::updateTorque()
 {
   FVector tmp = wheel_RR_->GetRightVector();
@@ -351,44 +520,93 @@ void AHusky::updateTorque()
 
 void AHusky::handleOdomMsg()
 {
-  // Some static variables to save some memory
-  static FRotator roll_half(0.0F, 0.0F, 180.0F);
+  // Shorten some very long fully-qualified class names. Because I really don't want to break up lines.
+  using namespace ROSMessages;
+  // Static to save memory
   static FString odom_frame(TEXT("odom"));
 
+  // Create an instance of our wheel Odom message
+  TSharedPtr<nav_msgs::Odometry> wheel_odom_message(new nav_msgs::Odometry());
+  
+  //-------------------Message header creation and population-----------//
+  
+  // Header(uint32 seq, FROSTime time, FString frame_id)
+  wheel_odom_message->header = std_msgs::Header(0, FROSTime::Now(), odom_frame);
+  
+  // No child frame
+  //wheel_odom_message->child_frame_id = '';
+  
+  // Create a pose instance
+  TSharedPtr<geometry_msgs::PoseWithCovariance>
+    pose_w_cov(new geometry_msgs::PoseWithCovariance());
+  TSharedPtr<geometry_msgs::Pose> pose(new geometry_msgs::Pose());
+  TSharedPtr<geometry_msgs::TwistWithCovariance>
+    twist_w_cov(new geometry_msgs::TwistWithCovariance());
+  
+  // Position for Perfect Odom
+  FVector perfect_pos = init_inv_trans_.TransformPosition(GetActorLocation()) / 100.0F;
+  toRHCS(perfect_pos);
+  // Position for Wheel Odom
+  FVector position = perfect_pos + (FMath::VRand() * pos_std_dev_);
+  // Populating our Pose portion of Odom
+  pose->position = geometry_msgs::Point(position);
+  
+  // Orientation for Perfect Odom
+  FQuat perfect_orientation = init_inv_trans_.TransformRotation(GetActorRotation().Quaternion());
+  // Orientation for Wheel Odom
+  FVector tmp = FMath::VRand() * rot_std_dev_;
+  FQuat orientation = perfect_orientation * FRotator(tmp.Y, tmp.Z, tmp.X).Quaternion();
+  // Orientation needs converted to ENU
+  float x = orientation.Y;
+  float y = orientation.X;
+  float z = -orientation.Z;
+  float w = orientation.W;
+  
+  pose->orientation = geometry_msgs::Quaternion(x,y,z,w);
+  pose_w_cov->pose = *pose;
+  
+  // Populating our Twist portion of Odom
+  UPrimitiveComponent* root_primitive = dynamic_cast<UPrimitiveComponent*>(RootComponent);
+  if (root_primitive != nullptr)
+  {
+    twist_w_cov->twist.linear = geometry_msgs::Vector3(root_primitive->GetPhysicsLinearVelocity() / 100.0F);
+  }
+  twist_w_cov->twist.angular = geometry_msgs::Vector3(0.0, 0.0, angular_V_.Z);
+  
+  // Set up the covariances	
+  double covariance[36] = {0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0,
+    0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03};
+  pose_w_cov->covariance = TArray<double>(covariance, 36);
+  twist_w_cov->covariance = TArray<double>(covariance, 36);
+  
+  // Populate the Odom message
+  wheel_odom_message->pose = *pose_w_cov;
+  wheel_odom_message->twist = *twist_w_cov;
+  
+  // Output our linear and angular velocity
   // Compute the new dt
   float cur_time = GetWorld()->GetRealTimeSeconds();
   float dt = cur_time - old_time_;
   old_time_ = cur_time;
-
-  // Prepare the parameters for the messages
-  // Vertical pipe is the Dot Product.
-  float r = wheel_FR_->GetPhysicsAngularVelocityInRadians() | wheel_FR_->GetRightVector();
-  float l = wheel_FL_->GetPhysicsAngularVelocityInRadians() | wheel_FL_->GetRightVector();
-  float direction = FMath::Sign<float>(wheel_radius_ * (r + l) / 2.0F);
-
-  // Position for Perfect Odom
-  FVector perfect_pos = roll_half.RotateVector(init_inv_trans_.TransformPosition(GetActorLocation()) / 100.0F);
-  perfect_pos.Z *= -1;
-  // Position for Wheel Odom
-  FVector position = perfect_pos + (FMath::VRand() * pos_std_dev_);
-
-  // Orientation for Perfect Odom
-  FRotator perfect_orientation = init_inv_trans_.TransformRotation(GetActorRotation().Quaternion()).Rotator();
-  // Orientation for Wheel Odom
-  FVector tmp = FMath::VRand() * rot_std_dev_;
-  FRotator orientation = FQuat(perfect_orientation.Quaternion() *
-    FRotator(tmp.Y, tmp.Z, tmp.X).Quaternion()).Rotator();
-
-  // Actually send the messasges
-  // First, cast the AActor to our AROS_actor
-  ARosActor* ros_actor = dynamic_cast<ARosActor*>(ros_comm_->GetChildActor());
-  // Make sure the cast worked.
-  if (ros_actor != nullptr)
+  if(dt > 0)
   {
-    ros_actor->wheelOdomMsg(direction, position, orientation,
-      dynamic_cast<UPrimitiveComponent*>(RootComponent)->GetPhysicsLinearVelocity() / 100.0F,
-      FVector(0.0F, 0.0F, angular_V_.Z), dt, angular_V_, linear_V_, odom_frame, 0);
+    // Vertical pipe is the Dot Product.
+    float r = wheel_FR_->GetPhysicsAngularVelocityInRadians() | wheel_FR_->GetRightVector();
+    float l = wheel_FL_->GetPhysicsAngularVelocityInRadians() | wheel_FL_->GetRightVector();
+    float direction = FMath::Sign<float>(wheel_radius_ * (r + l) / 2.0F);
+    linear_V_ = FVector(direction * FVector::Dist2D(position, old_position_) / dt, 0, 0);
+    angular_V_ = (orientation.Vector() - old_orientation_.Vector()) / dt;
+    // Flip angular_vel to ENU convection
+    float x = angular_V_.Y;
+    float y = angular_V_.X;
+    float z = -angular_V_.Z;
+    angular_V_ = FVector(x,y,z);
   }
+  old_position_ = position;
+  old_orientation_ = orientation;
+
+  // Publish.....	
+  wheel_odom_topic_->Publish(wheel_odom_message);
 }
 
 // Called from a timeline
@@ -399,14 +617,92 @@ void AHusky::clearTwstValues()
   angular_ = FVector::ZeroVector;
 }
 
-// Our Twist message listener.
-// This is hooked-up in BeginPlay
-void AHusky::onTwist(const FVector& linear, const FVector& angular)
+// ROS Timeline methods
+void AHusky::pubImuMsg()
 {
-  this->linear_ = linear;
-  this->angular_ = angular;
-  this->is_accelerating_ = true;
-  clr_cmd_vel_.PlayFromStart(); // Start the timeline to clear these values after a little bit
+  // Shorten some very long fully-qualified class names. Because I really don't want to break up lines.
+  using namespace ROSMessages;
+  // Static to save memory
+  static FString imu2_frame(TEXT("imu2"));
+  if (GetWorld()->GetTimeSeconds() > 1.0F)
+  {
+    // Create an instance of our Imu message
+    TSharedPtr<sensor_msgs::Imu> imu_msg(new sensor_msgs::Imu());
+
+    //-------------------Message header creation and population-----------//
+
+    // Header(uint32 seq, FROSTime time, FString frame_id)
+    imu_msg->header = std_msgs::Header(0, FROSTime::Now(), imu2_frame);
+
+    // Orientation needs converted to ENU
+    FQuat orient = vn_100_->GetComponentQuat();
+    float x = orient.Y;
+    float y = orient.X;
+    float z = -orient.Z;
+    float w = orient.W;
+
+    // Compute dt
+    float cur_time = GetWorld()->GetRealTimeSeconds();
+    float dt = cur_time - old_time_2_;
+    old_time_2_ = cur_time;
+
+    // Populate the message
+    imu_msg->orientation = geometry_msgs::Quaternion(x, y, z, w);
+    imu_msg->angular_velocity = geometry_msgs::Vector3(vn_100_->GetPhysicsAngularVelocityInRadians());
+    imu_msg->linear_acceleration = geometry_msgs::Vector3(vn_100_->GetPhysicsLinearVelocity() / dt / 100.0F);
+
+    //UE_LOG(LogROS, Warning, TEXT("R: %f P: %f Y: %f"),orient.Roll, orient.Pitch, orient.Yaw);
+
+    // Set up the covariances	
+    double covariance[9] = { 0.03, 0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.03 };
+    imu_msg->orientation_covariance = TArray<double>(covariance, 9);
+    imu_msg->angular_velocity_covariance = TArray<double>(covariance, 9);
+    imu_msg->linear_acceleration_covariance = TArray<double>(covariance, 9);
+
+    // Publish.....
+    imu_topic_->Publish(imu_msg);
+  }
+}
+
+void AHusky::pubGpsOdomMsg()
+{
+  // Static to save memory
+  static FString odom_frame(TEXT("odom"));
+  // Create an instance of our gps Odom message
+  TSharedPtr<ROSMessages::nav_msgs::Odometry> gps_odom_message(new ROSMessages::nav_msgs::Odometry());
+
+  //-------------------Message header creation and population-----------//
+
+  // Header(uint32 seq, FROSTime time, FString frame_id)
+  gps_odom_message->header = ROSMessages::std_msgs::Header(0, FROSTime::Now(), odom_frame);
+
+  // No child frame
+  //gps_odom_message->child_frame_id = '';
+
+  // Create a pose instance
+  TSharedPtr<ROSMessages::geometry_msgs::PoseWithCovariance>
+    pose_w_cov(new ROSMessages::geometry_msgs::PoseWithCovariance());
+  TSharedPtr<ROSMessages::geometry_msgs::Pose> pose(new ROSMessages::geometry_msgs::Pose());
+  TSharedPtr<ROSMessages::geometry_msgs::TwistWithCovariance>
+    twist_w_cov(new ROSMessages::geometry_msgs::TwistWithCovariance());
+  // Fill out our position
+  FVector position = init_inv_trans_.TransformPosition(GetActorLocation()) / 100.0F;
+  toRHCS(position);
+  pose->position = ROSMessages::geometry_msgs::Point(position);
+  pose_w_cov->pose = *pose;
+
+  // Set up the covariances	
+  double covariance[36] = {0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0,
+    0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01};
+  pose_w_cov->covariance = TArray<double>(covariance, 36);
+  twist_w_cov->covariance = TArray<double>(covariance, 36);
+
+  // Populate the Odom message
+  gps_odom_message->pose = *pose_w_cov;
+  gps_odom_message->twist = *twist_w_cov;
+
+  // Publish.....
+  gps_topic_->Publish(gps_odom_message);
 }
 
 // Called to bind functionality to input
@@ -441,4 +737,3 @@ void AHusky::toggleCamera()
   external_cam_->SetActive(!external_cam_->IsActive());
   on_board_cam_->SetActive(!on_board_cam_->IsActive());
 }
-

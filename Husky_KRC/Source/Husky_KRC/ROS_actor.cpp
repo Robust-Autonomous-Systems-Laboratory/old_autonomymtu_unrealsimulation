@@ -27,7 +27,7 @@
 static FROSTime originalTime;
 
 // Sets default values
-ARosActor::ARosActor() : 
+ADEPRECATED_RosActor::ADEPRECATED_RosActor() :
 imu_pub_topic_name_(TEXT("/imu/data")),
 pt_cld2_pub_name_(TEXT("/velodyne_points")),
 gps_pub_name_(TEXT("/odometry/gps")),
@@ -42,14 +42,14 @@ old_orientation_(ForceInit)
 }
 
 // Called when the game starts or when spawned
-void ARosActor::BeginPlay() 
+void ADEPRECATED_RosActor::BeginPlay()
 {
   Super::BeginPlay();
   FROSTime originalTime = FROSTime::Now();
   
   // Make sure our system clock keeps clicking along
   FROSTime::SetUseSimTime(false);
-  FWorldDelegates::OnWorldTickStart.AddUObject(this, &ARosActor::OnWorldTickStart);
+  FWorldDelegates::OnWorldTickStart.AddUObject(this, &ADEPRECATED_RosActor::OnWorldTickStart);
   
   // Get the ROS game instance
   UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
@@ -79,7 +79,7 @@ void ARosActor::BeginPlay()
 }
 
 // Called every frame
-void ARosActor::Tick(float DeltaTime) 
+void ADEPRECATED_RosActor::Tick(float DeltaTime)
 {
   Super::Tick(DeltaTime);
   // Publish ROS clock
@@ -87,7 +87,7 @@ void ARosActor::Tick(float DeltaTime)
 }
 
 // Tick to make sure our clock topic is kept published and up to date
-void ARosActor::OnWorldTickStart(ELevelTick TickType, float DeltaTime) 
+void ADEPRECATED_RosActor::OnWorldTickStart(ELevelTick TickType, float DeltaTime)
 {
   FROSTime now = FROSTime::Now();
 
@@ -98,7 +98,7 @@ void ARosActor::OnWorldTickStart(ELevelTick TickType, float DeltaTime)
 
     
 // Activate our String Subscriber Function
-void ARosActor::twistMsgSub() 
+void ADEPRECATED_RosActor::twistMsgSub()
 {
   UROSIntegrationGameInstance* rosinst = Cast<UROSIntegrationGameInstance>(GetGameInstance());
   twist_topic_ = NewObject<UTopic>(UTopic::StaticClass());
@@ -122,11 +122,11 @@ void ARosActor::twistMsgSub()
   };
   
   // Subscribe to the topic
-    twist_topic_->Subscribe(TwistCallback);
+  twist_topic_->Subscribe(TwistCallback);
 }
 
 // pointCloud2 message publisher function
-void ARosActor::pointCloud2Msg(const float &data, FString frame_id, int32 cloud_size, int32 cloud_seq) 
+void ADEPRECATED_RosActor::pointCloud2Msg(const float &data, FString frame_id, int32 cloud_size, int32 cloud_seq)
 {
   // Create an instance of our point cloud message
   TSharedPtr<ROSMessages::sensor_msgs::PointCloud2> pt_cld2_msg(new ROSMessages::sensor_msgs::PointCloud2());
@@ -175,7 +175,7 @@ void ARosActor::pointCloud2Msg(const float &data, FString frame_id, int32 cloud_
 
 
 // TF2 message Publisher
-void ARosActor::tf2Msg(FTransform pt_cld_transform, FString frame_id, int32 msg_seq) 
+void ADEPRECATED_RosActor::tf2Msg(FTransform pt_cld_transform, FString frame_id, int32 msg_seq)
 {
   // Create an instance of our TF2 message
   TSharedPtr<ROSMessages::tf2_msgs::TFMessage> tf2_message(new ROSMessages::tf2_msgs::TFMessage());
@@ -201,7 +201,7 @@ void ARosActor::tf2Msg(FTransform pt_cld_transform, FString frame_id, int32 msg_
 }
 
 // GPS odometry message function
-void ARosActor::gpsOdomMsg(const FVector &position, FString frame_id, int32 msg_seq) 
+void ADEPRECATED_RosActor::gpsOdomMsg(const FVector &position, FString frame_id, int32 msg_seq)
 {
   // Create an instance of our gps Odom message
   TSharedPtr<ROSMessages::nav_msgs::Odometry> gps_odom_message(new ROSMessages::nav_msgs::Odometry());
@@ -239,7 +239,7 @@ void ARosActor::gpsOdomMsg(const FVector &position, FString frame_id, int32 msg_
 }
 
 // Wheel odometry message function, not entirely done as velocities etc. need work
-void ARosActor::wheelOdomMsg(const float direction, const FVector &position, const FRotator &orientation,
+void ADEPRECATED_RosActor::wheelOdomMsg(const float direction, const FVector &position, const FRotator &orientation,
   const FVector &linear_twist, const FVector &angular_twist, const float &dt, FVector &angular_vel,
   FVector &linear_vel, FString frame_id, int32 msg_seq) 
 {
@@ -306,7 +306,7 @@ void ARosActor::wheelOdomMsg(const float direction, const FVector &position, con
 }
 
 // IMU message function
-void ARosActor::imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient, FString frame_id,
+void ADEPRECATED_RosActor::imuMsg(const FVector &accel, const FVector &angular, const FRotator &orient, FString frame_id,
   int32 msg_seq) 
 {
   // Create an instance of our Imu message
