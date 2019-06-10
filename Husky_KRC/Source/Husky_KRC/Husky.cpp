@@ -288,8 +288,8 @@ void AHusky::BeginPlay()
   gps_pub_line_.SetTimelineLengthMode(ETimelineLengthMode::TL_LastKeyFrame);
   gps_pub_line_.SetLooping(true);
   gps_event.BindUFunction(this, TEXT("pubGpsOdomMsg"));
-  gps_pub_line_.AddEvent(1.0F, imu_event);
-  gps_pub_line_.SetPlayRate(imu_pub_rate_);
+  gps_pub_line_.AddEvent(1.0F, gps_event);
+  gps_pub_line_.SetPlayRate(gps_pub_rate_);
   gps_pub_line_.Play();
 
   // Make sure our system clock keeps clicking along

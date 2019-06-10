@@ -136,12 +136,12 @@ public:
 
   // Sets the frequency for how often an IMU msg is sent over ROS (Hz).
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky|ROS", meta=(DisplayName="IMU Publish Rate",
-    ClampMin = "0.0"))
+    ClampMin="0.0"))
   float imu_pub_rate_;
 
   // Sets the frequency for how often a GPS odometry msg is sent over ROS (Hz).
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky|ROS", meta=(DisplayName="GPS odom Publish Rate",
-    ClampMin = "0.0"))
+    ClampMin="0.0"))
   float gps_pub_rate_;
 
 protected:
