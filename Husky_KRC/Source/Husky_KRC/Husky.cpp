@@ -17,19 +17,6 @@
 #include "ROSIntegration/Public/sensor_msgs/Imu.h"
 #include "ROSIntegration/Public/tf2_msgs/TFMessage.h"
 
-// UTIL FUNCTIONS
-// To Right-Handed Coordinate System.
-// Does an in-place transformation of the input vector from Unreal's LHCS to RHCS.
-// Does a half rotation around the X-Axis, and inverts the Z value.
-void toRHCS(FVector& vec)
-{
-  static FRotator roll_half(0.0F, 0.0F, 180.0F);
-  FVector ret = roll_half.RotateVector(vec);
-  vec.X = ret.X;
-  vec.Y = ret.Y;
-  vec.Z = -ret.Z;
-}
-
 // AHUSKY
 // Sets default values
 AHusky::AHusky()
@@ -420,6 +407,8 @@ void AHusky::Tick(float DeltaTime)
   // Feed the new dt to the timelines.
   cmd_vel_.TickTimeline(DeltaTime);
   clr_cmd_vel_.TickTimeline(DeltaTime);
+  imu_pub_line_.TickTimeline(DeltaTime);
+  gps_pub_line_.TickTimeline(DeltaTime);
 }
 
 // ----- BEGIN ROS INTEGRATION STUFF -----
@@ -443,7 +432,7 @@ void AHusky::pointCloud2Msg(const float &data, FString frame_id, int32 cloud_siz
   namespace pt_cld2 = ROSMessages::sensor_msgs;
   pt_cld2::PointCloud2::PointField pointDataField[3] = {{"x",0,pt_cld2::PointCloud2::PointField::EType::FLOAT32,1},
                             {"y",4,pt_cld2::PointCloud2::PointField::EType::FLOAT32,1},
-                            {"z",8,pt_cld2::PointCloud2::PointField::EType::FLOAT32,1} };//,
+                            {"z",8,pt_cld2::PointCloud2::PointField::EType::FLOAT32,1}};//,
                             //{"intensity",16,pt_cld2::PointCloud2::PointField::EType::FLOAT32,1},
                             //{"ring",20,pt_cld2::PointCloud2::PointField::EType::UINT16,1}};
 
@@ -494,9 +483,8 @@ void AHusky::tf2Msg(FTransform pt_cld_transform, FString frame_id, int32 msg_seq
   static FString child_frame_id("ref_pt_cld_transform"); // Hooray, saving memory!
   tf2StampMessage->child_frame_id = child_frame_id;
   // Flip to right hand from UE4's left handed space
-  static FVector forward_normal = FVector::ForwardVector.GetSafeNormal();
-  FVector tf = pt_cld_transform.GetTranslation().RotateAngleAxis(180.0f, forward_normal) / 100;
-  tf2StampMessage->transform.translation = ROSMessages::geometry_msgs::Vector3(tf.X, tf.Y, -tf.Z);
+  FVector tf = pt_cld_transform.GetTranslation() / 100.0F;
+  tf2StampMessage->transform.translation = ROSMessages::geometry_msgs::Vector3(tf.X, -tf.Y, tf.Z);
   tf2StampMessage->transform.rotation = ROSMessages::geometry_msgs::Quaternion(pt_cld_transform.GetRotation());
 
   // Add the transform to the list
@@ -545,7 +533,7 @@ void AHusky::handleOdomMsg()
   
   // Position for Perfect Odom
   FVector perfect_pos = init_inv_trans_.TransformPosition(GetActorLocation()) / 100.0F;
-  toRHCS(perfect_pos);
+  perfect_pos.Y *= -1;
   // Position for Wheel Odom
   FVector position = perfect_pos + (FMath::VRand() * pos_std_dev_);
   // Populating our Pose portion of Odom
@@ -687,7 +675,7 @@ void AHusky::pubGpsOdomMsg()
     twist_w_cov(new ROSMessages::geometry_msgs::TwistWithCovariance());
   // Fill out our position
   FVector position = init_inv_trans_.TransformPosition(GetActorLocation()) / 100.0F;
-  toRHCS(position);
+  position.Y *= -1;
   pose->position = ROSMessages::geometry_msgs::Point(position);
   pose_w_cov->pose = *pose;
 

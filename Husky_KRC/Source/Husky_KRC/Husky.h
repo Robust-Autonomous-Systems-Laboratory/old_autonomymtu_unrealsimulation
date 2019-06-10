@@ -59,14 +59,6 @@ public:
   UFUNCTION(BlueprintCallable, Category="Husky|ROS", meta=(DisplayName="Publish TF2 Msg"))
   void tf2Msg(FTransform pt_cld_transform, FString frame_id, int32 msg_seq);
 
-  // Exposing these components to allow them to be accessed in Blueprints
-
-  UPROPERTY(BlueprintReadOnly, meta=(DisplayName="VN 100"))
-  UStaticMeshComponent* vn_100_;
-
-  UPROPERTY(BlueprintReadOnly, meta=(DisplayName="VN"))
-  UChildActorComponent* vn_;
-
   // Sets the maximum velocity for the Husky.
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Husky", meta=(DisplayName="Husky Max Velocity",
     ClampMin="0.0"))
@@ -152,6 +144,11 @@ public:
     ClampMin = "0.0"))
   float gps_pub_rate_;
 
+protected:
+  // Expose this one to Blueprints so that the LiDAR can use it
+  UPROPERTY(BlueprintReadOnly, Category="Husky", meta=(DisplayName="Initial Inverse Transform"))
+  FTransform init_inv_trans_;
+
 private:
   // Helper method for setting up the wheels
   void setupWheel(UStaticMeshComponent** wheel, UPhysicsConstraintComponent** phys, FName wheel_name, FName phys_name,
@@ -176,9 +173,9 @@ private:
   USpringArmComponent* spring_arm_;
   UCameraComponent* external_cam_, *on_board_cam_;
   UStaticMeshComponent* top_chassis_, *wheel_FL_, *wheel_FR_, *wheel_RL_, *wheel_RR_, *front_bumper_, *rear_bumper_;
-  UStaticMeshComponent* top_plate_, *top_frame_, *vlp_, *emlid_;
+  UStaticMeshComponent* top_plate_, *top_frame_, *vn_100_, *vlp_, *emlid_;
   UPhysicsConstraintComponent* wheel_phys_FL_, *wheel_phys_FR_, *wheel_phys_RL_, *wheel_phys_RR_;
-  UChildActorComponent* vlp_16_;
+  UChildActorComponent* vn_, *vlp_16_;
 
   // Our Timelines
   FTimeline cmd_vel_, clr_cmd_vel_, imu_pub_line_, gps_pub_line_;
@@ -212,7 +209,6 @@ private:
   UTopic* wheel_odom_topic_;
 
   // Other internal variables we use
-  FTransform init_inv_trans_;
   float engine_torque_;
   UPROPERTY()
   UCurveFloat* wheel_torque_curve_;

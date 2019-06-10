@@ -167,7 +167,6 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfect_points, FT
   perfect_points.Empty();
   FRotator each_rot(0.0, h_angle_per_sample_, 0.0); // Constant rotator for rotating our LiDAR
   FHitResult result; // The result of our Line Trace will be stored here
-  static FVector forward_normel = FVector::ForwardVector.GetSafeNormal();
 
   // Move the points returned from LineTrace to be in our LIDAR frame
   FTransform temp_T = RootComponent->GetAttachParent()->GetAttachParent()->GetComponentTransform();
@@ -196,20 +195,18 @@ void ALidar::doFullCast(TArray<float> &points, TArray<float> &perfect_points, FT
       {
         FVector noise(noise_dist_(gen_x_), noise_dist_(gen_y_), noise_dist_(gen_z_));
         
-        FVector local_loc = temp_T.InverseTransformPosition(result.Location)/100;
-        local_loc = local_loc.RotateAngleAxis(180.0f, forward_normel) + noise;
+        FVector local_loc = temp_T.InverseTransformPosition(result.Location) / 100.0F + noise;
 
         points.Add(local_loc.X);
-        points.Add(local_loc.Y);
-        points.Add(-local_loc.Z);
+        points.Add(-local_loc.Y);
+        points.Add(local_loc.Z);
         
         // Now output point cloud in the map frame to produce a perfect point cloud.
-        FVector ideal_points = world_to_map_tf.TransformPosition(result.Location)/100;
-        ideal_points = ideal_points.RotateAngleAxis(180.0f, forward_normel) + noise;
+        FVector ideal_points = world_to_map_tf.TransformPosition(result.Location) / 100.0F + noise;
         
         perfect_points.Add(ideal_points.X);
-        perfect_points.Add(ideal_points.Y);
-        perfect_points.Add(-ideal_points.Z);
+        perfect_points.Add(-ideal_points.Y);
+        perfect_points.Add(ideal_points.Z);
       }
     }
   }
