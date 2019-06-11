@@ -34,6 +34,14 @@ For any changes try to follow the ROS style guidelines found below:
 1. http://wiki.ros.org/ROS/Patterns/Conventions  
 2. http://wiki.ros.org/BestPractices  
 3. http://wiki.ros.org/CppStyleGuide  
+
+## Note: Unreal is not always as smart as it thinks. If you are experiencing an error and prior to setting an issue.  
+Delete the following directories and then re-compile the project:  
+1. simulationUnreal/Husky_KRC/Intermediate  
+2. simulationUnreal/Husky_KRC/Saved  
+3. simulationUnreal/Husky_KRC/Binaries  
+4. simulationUnreal/Husky_KRC/Plugins/ROSIntegration/Binaries  
+5. simulationUnreal/Husky_KRC/Plugins/ROSIntegration/Intermediate  
   
 ## Extra's  
 1. To change any LiDAR parameter navigate to C++ instance of the LiDAR at Content\Lidar\Test  
